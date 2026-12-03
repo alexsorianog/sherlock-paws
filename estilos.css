@@ -138,6 +138,7 @@
   /* ---------- Toast y cargando ---------- */
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#2b2118;color:#fff;padding:11px 16px;border-radius:12px;z-index:4000;transition:transform .25s;max-width:90vw;font-size:14px}
   #toast.ver{transform:translateX(-50%) translateY(0)}
+  #toast:not(.ver){visibility:hidden;transition:transform .25s,visibility 0s .25s}
   #cargando{position:fixed;inset:0;background:rgba(251,245,234,.7);z-index:3500;display:none;align-items:center;justify-content:center;font-weight:700;color:var(--cafe)}
 
   /* ---------- Móvil: panel como hoja inferior ---------- */
@@ -268,3 +269,48 @@ body.pick #panel{display:none}
   body.v-mapa #panel{left:0;right:0;top:auto;bottom:0;width:auto;border-radius:18px 18px 0 0}
   .modos button{padding:7px 9px;font-size:12.5px}
 }
+
+/* ---------- Diciembre 2026: equipo, ayudar, compartir, ficha pública ---------- */
+.aviso.prueba{background:#fff8e6}
+.caja-agregar{border:1px solid var(--linea);background:#fff;border-radius:12px;padding:12px;margin-bottom:12px}
+.caja-agregar .fila{display:flex;gap:6px}
+.caja-agregar input[type=email]{flex:1;min-width:0;border:1.5px solid var(--linea);border-radius:10px;padding:9px 10px;font-size:15px}
+.miembro,.ayudante{border:1px solid var(--linea);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.miembro .t1,.ayudante .t1{font-size:14.5px;word-break:break-word}
+.miembro .t2,.ayudante .t2{font-size:12.5px;color:var(--gris);margin-top:2px}
+.miembro .acciones,.ayudante .acciones{margin-top:8px}
+.ayudante .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.rol-chip{font-size:12px;background:#f6ead6;color:var(--cafe);border-radius:10px;padding:2px 8px}
+.ayudante .msj{font-size:13px;color:#4a3a2a;font-style:italic;margin:6px 0 0}
+.ayudante select{border:1.5px solid var(--linea);border-radius:10px;padding:6px 8px;background:#fff;font-size:13px}
+.ayudante textarea{width:100%;min-height:44px;border:1.5px solid var(--linea);border-radius:10px;padding:7px 9px;font:inherit;font-size:13px;box-sizing:border-box}
+#tabEquipo .num{background:var(--rojo);color:#fff}
+
+/* Ventana para compartir */
+.modal{position:fixed;inset:0;z-index:3700;background:rgba(30,20,10,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+.modal-caja{background:#fff;border-radius:16px;padding:14px 16px;width:100%;max-width:460px;max-height:100%;overflow:auto}
+.modal-caja h3{margin:0 0 8px;color:var(--cafe)}
+.cartel-prev{background:var(--crema);border-radius:10px;min-height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.cartel-prev img{width:100%;max-height:52vh;object-fit:contain;border-radius:10px;display:block}
+.modal-caja .acciones{flex-wrap:wrap}
+
+/* Páginas públicas: ficha y "quiero ayudar" */
+.contenedor.angosto{max-width:640px}
+.ver-ficha{max-width:640px;margin:0 auto;background:#fff;border:1px solid var(--linea);border-radius:16px;overflow:hidden;box-shadow:var(--sombra)}
+.ver-banda{color:#fff;font-weight:800;font-size:20px;padding:12px 16px;text-align:center}
+.ver-foto{width:100%;max-height:62vh;object-fit:cover;display:block;background:#efe3cf}
+.ver-foto.vacia{height:220px;display:flex;align-items:center;justify-content:center;font-size:90px}
+.ver-cuerpo{padding:14px 16px 18px}
+.ver-cuerpo h1{color:var(--cafe);margin:0 0 8px;font-size:26px}
+.ver-mapa{height:240px;border-radius:12px;margin-top:12px;border:1px solid var(--linea)}
+.ver-pie{display:flex;flex-wrap:wrap;gap:8px;max-width:640px;margin:16px auto;justify-content:center}
+.intro-ayuda{text-align:center;margin-bottom:14px}
+.intro-ayuda img{width:96px;border-radius:20px}
+.intro-ayuda h1{color:var(--cafe);margin:8px 0 6px;font-size:24px}
+.intro-ayuda p{color:#4a3a2a;margin:0}
+.roles-ayuda{display:grid;gap:6px}
+.roles-ayuda .rol{display:flex;gap:8px;align-items:flex-start;border:1.5px solid var(--linea);border-radius:10px;padding:9px 10px;background:#fff;cursor:pointer;font-size:14.5px}
+.roles-ayuda .rol:has(input:checked){border-color:var(--cafe2);background:#f6ead6}
+.roles-ayuda input{margin-top:3px}
+.pagina .form{background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px}
+.pagina .campo input[type=text],.pagina .campo input[type=tel],.pagina .campo textarea{width:100%;box-sizing:border-box}

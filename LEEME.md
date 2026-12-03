@@ -157,3 +157,58 @@ Para actualizar algo después (ej. `config.js`): en GitHub abre el archivo → �
 - **Error al guardar en la versión pública:** revisa que corriste el `supabase_setup.sql` más reciente.
 - **Desactivar el formulario público de emergencia (spam):** en SQL Editor ejecuta
   `drop policy "sp_reportes_publico" on public.sp_reportes;` (para reactivarlo, vuelve a correr el SQL completo).
+
+---
+
+## PARTE 5 · Adopciones
+
+**Qué incluye**
+- **Catálogo** en la app (pestaña 🏡 Adopción): administradores y voluntarios publican animales con fotos, salud, carácter y convivencia.
+- **Página pública `adopta.html`**: muestra los animales *Disponibles* y *En proceso*. Cada uno tiene liga propia (`adopta.html#a-…`) para compartir.
+- **Solicitud en línea** en 8 pasos, basada en el formato de adopción: datos, hogar, mascotas, familia, cuidados, compromisos, **INE y comprobante de domicilio** (obligatorios) y aceptación de condiciones con firma.
+- **Evaluación automática** (🟢 buen candidato · 🟡 revisar con llamada · 🔴 no apto) con la lista de motivos. La decisión final siempre es de una persona.
+- **Revisores**: los administradores ven todas las solicitudes y pueden nombrar voluntarios revisores desde *Adopción → 👥 Revisores*.
+- **Aviso por Telegram** de cada solicitud nueva, sin datos personales.
+
+**Instalación**
+1. SQL Editor → pega todo `supabase_adopcion.sql` → **Run**.
+2. Edge Functions → **sp-alertas** → Code → pega `supabase/functions/sp-alertas/index.ts` → **Deploy**.
+3. Sube a GitHub: `adopta.html`, `adopta.js`, `adopcion-form.js`, `app.js`, `estilos.css`, `index.html`, `reportar.html`.
+
+**Privacidad**
+- Los documentos (INE y comprobante) van a un espacio **privado** (`sp-documentos`). Solo administradores y revisores los abren, con ligas que caducan en 10 minutos.
+- El público solo puede **enviar** solicitudes; no puede leer ninguna.
+- Los voluntarios que no son revisores no ven solicitudes ni documentos.
+
+## PARTE 6 · Equipo, "Quiero ayudar" y carteles para compartir (dic 2026)
+
+**Archivos nuevos:** `supabase_equipo.sql`, `compartir.js`, `qr.js`, `ver.html`, `ver.js`, `ayudar.html`, `ayudar.js`.
+
+1. **Supabase → SQL Editor:** pega `supabase_equipo.sql` y dale Run. Abajo deben salir 5 ✅.
+2. **Supabase → Edge Functions → sp-alertas → Code:** reemplaza todo con el nuevo `index.ts` y dale Deploy.
+3. **GitHub:** sube todos los archivos de la carpeta (reemplazando los anteriores).
+
+**Voluntarios en prueba.** En la pestaña **👥 Equipo** (solo administradores):
+- Para agregar a alguien: crea su cuenta en Supabase → Authentication → Add user (Auto Confirm) y luego escribe su correo en el panel. Ya no hace falta el SQL Editor.
+- Si dejas palomeado *periodo de prueba*, sus reportes quedan en 📥 Revisar hasta que otro voluntario o un administrador los apruebe, y no puede cambiar reportes de otros ni registrar animales en adopción.
+- Cuando veas que sube bien sus reportes, toca **✅ Ya es de confianza**.
+- **💬 Copiar bienvenida** copia el mensaje de WhatsApp con la liga y su correo.
+- Los voluntarios que ya tenías siguen igual (de confianza).
+
+**"¿Cómo quieres ayudar?"** (`ayudar.html`): formulario público para quien quiera ayudar sin subir reportes (búsquedas, difusión, hogar temporal, transporte, fotos, donativos, eventos). Llega una alerta al grupo de Telegram sin datos personales, y los datos solo los ven los administradores en 👥 Equipo → 🙋 Quieren ayudar.
+
+**📤 Compartir cartel.** En cada reporte aprobado se genera una imagen 1080×1350 (Instagram/Facebook/estados) con foto, datos, teléfono (solo perdidos y en resguardo) y un QR a su ficha pública `ver.html#…`. La ficha pública solo muestra reportes aprobados, con la ubicación aproximada (~100 m). A los reportes del público enviados antes de este cambio no se les publica el teléfono.
+
+## PARTE 7 · Dominio propio
+
+1. Compra el dominio (por ejemplo, en Cloudflare: Dashboard → Domain Registration → Register Domains).
+2. En el DNS del dominio:
+   - 4 registros **A** con nombre `@` → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   - 1 registro **CNAME** con nombre `www` → `alexsorianog.github.io`
+   - En Cloudflare, deja la nube en **gris (DNS only)**.
+3. GitHub → repo `sherlock-paws` → Settings → Pages → **Custom domain** → escribe el dominio → Save. Cuando salga "DNS check successful", activa **Enforce HTTPS** (puede tardar hasta 24 h en aparecer).
+   - GitHub crea un archivo `CNAME` en el repo: **no lo borres** al subir archivos.
+4. Supabase → Edge Functions → Secrets → `SP_APP_URL` = `https://tu-dominio/`
+5. Supabase → Authentication → URL Configuration → **Site URL** = `https://tu-dominio`
+
+La liga vieja (`alexsorianog.github.io/sherlock-paws/`) redirige sola al dominio nuevo. Cada voluntario solo tendrá que volver a iniciar sesión una vez.

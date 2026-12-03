@@ -177,6 +177,7 @@ const DemoStore = {
   async crear(r){
     const arr=this._leer(this._k);
     const n=Object.assign({id:uuid(), created_at:new Date().toISOString(), created_by:"demo", estado:"activo", especie:"perro"}, r);
+    try{ if(localStorage.getItem("sp_demo_prueba")==="1" && r.created_by!==null) n.estado="pendiente"; }catch(e){}   // simula el periodo de prueba
     arr.push(n); this._guardar(this._k,arr); return n;
   },
   async crearPublico(r){ const n=await this.crear(Object.assign({},r,{estado:"pendiente",created_by:null})); return n.id; },
@@ -190,7 +191,7 @@ const DemoStore = {
   urlFoto(path){ return path || ""; },
   async listarDescartes(){ return this._leer(this._kd); },
   async descartar(p,v){ const d=this._leer(this._kd); d.push({perdido_id:p,visto_id:v}); this._guardar(this._kd,d); },
-  async esAdmin(){ return true; },
+  async esAdmin(){ try{ return localStorage.getItem("sp_demo_prueba")!=="1"; }catch(e){ return true; } },
   async esVoluntario(){ return true; },
   async leerConIA(){ throw new Error("La IA solo funciona con Supabase conectado (no en modo demo)."); },
   suscribir(){},
@@ -266,6 +267,30 @@ Object.assign(DemoStore, {
   async docUrl(){ return null; },
   async revisores(){ return []; }, async revisorAgregar(){ return "ok"; }, async revisorQuitar(){}
 });
+/* ---------- Equipo (voluntarios en prueba, quienes quieren ayudar) ---------- */
+const DEMO_EQ="sp_equipo_demo_v1", DEMO_AY="sp_ayudantes_demo_v1";
+Object.assign(DemoStore, {
+  async enPrueba(){ try{ return localStorage.getItem("sp_demo_prueba")==="1"; }catch(e){ return false; } },
+  async equipo(){ return [{user_id:"demo", email:"tú (modo demo)", en_prueba:false, es_admin:true, desde:new Date().toISOString(), reportes:this._leer(this._k).length}].concat(this._leer(DEMO_EQ)); },
+  async equipoAgregar(email, prueba){ const a=this._leer(DEMO_EQ), e=email.trim().toLowerCase();
+    if(a.some(x=>x.email===e)) return "ya_estaba";
+    a.push({user_id:uuid(), email:e, en_prueba:!!prueba, es_admin:false, desde:new Date().toISOString(), reportes:0}); this._guardar(DEMO_EQ,a); return "ok"; },
+  async equipoPrueba(uid, b){ const a=this._leer(DEMO_EQ); a.forEach(x=>{ if(x.user_id===uid) x.en_prueba=!!b; }); this._guardar(DEMO_EQ,a); },
+  async equipoQuitar(uid){ if(uid==="demo") return "es_admin"; this._guardar(DEMO_EQ, this._leer(DEMO_EQ).filter(x=>x.user_id!==uid)); return "ok"; },
+  async ayudantes(){ return this._leer(DEMO_AY); },
+  async ayudanteActualizar(id, patch){ const a=this._leer(DEMO_AY), i=a.findIndex(x=>x.id===id); Object.assign(a[i],patch); this._guardar(DEMO_AY,a); return a[i]; },
+  async ayudanteBorrar(id){ this._guardar(DEMO_AY, this._leer(DEMO_AY).filter(x=>x.id!==id)); }
+});
+Object.assign(SupaStore, {
+  async enPrueba(){ const { data, error } = await this.sb.rpc("sp_en_prueba"); if(error) return false; return data===true; },
+  async equipo(){ const { data, error } = await this.sb.rpc("sp_equipo_listar"); if(error) throw error; return data||[]; },
+  async equipoAgregar(email, prueba){ const { data, error } = await this.sb.rpc("sp_equipo_agregar",{p_email:email, p_prueba:!!prueba}); if(error) throw error; return data; },
+  async equipoPrueba(uid, b){ const { error } = await this.sb.rpc("sp_equipo_prueba",{p_user:uid, p_prueba:!!b}); if(error) throw error; },
+  async equipoQuitar(uid){ const { data, error } = await this.sb.rpc("sp_equipo_quitar",{p_user:uid}); if(error) throw error; return data; },
+  async ayudantes(){ const { data, error } = await this.sb.from("sp_ayudantes").select("*").order("created_at",{ascending:false}).limit(500); if(error) throw error; return data||[]; },
+  async ayudanteActualizar(id, patch){ const { data, error } = await this.sb.from("sp_ayudantes").update(patch).eq("id",id).select().single(); if(error) throw error; return data; },
+  async ayudanteBorrar(id){ const { error } = await this.sb.from("sp_ayudantes").delete().eq("id",id); if(error) throw error; }
+});
 Object.assign(SupaStore, {
   async adopAnimales(){ const { data, error } = await this.sb.from("sp_adopcion_animales").select("*").order("created_at",{ascending:false}); if(error) throw error; return data||[]; },
   async adopGuardar(id, d){
@@ -286,13 +311,15 @@ const Store = MODO_DEMO ? DemoStore : SupaStore;
    Estado
    ===================================================================== */
 const S = {
-  reportes:[], descartes:new Set(), user:null, admin:false,
+  reportes:[], descartes:new Set(), user:null, admin:false, prueba:false,
+  eq:{sub:"voluntarios", lista:[], ayudantes:[], filtro:"nuevo", cargado:false, error:null},
   tab:"lista", vista:"lista",          // lista | matches | revisar | form | detalle | gracias
   sel:null, editId:null, form:null, dups:[], coincid:[],
   f:{ perdido:true, visto:true, resguardo:true, reunidos:false, esp:new Set(["perro","gato"]), tam:new Set(ORDEN_TAM), periodo:"todo", rangos:true, q:"" }
 };
 const activos = () => S.reportes.filter(r=>r.estado==="activo");
-const pendientes = () => S.reportes.filter(r=>r.estado==="pendiente");
+const pendientes = () => S.reportes.filter(r=>r.estado==="pendiente" && (!S.prueba || (S.user && r.created_by===S.user.id)));
+const puedeCambiar = r => !S.prueba || (S.user && r.created_by===S.user.id);
 
 /* =====================================================================
    Coincidencias: perdido ↔ (visto | resguardo)
@@ -448,9 +475,10 @@ function render(){
     const lista=filtrados(), np=pendientes().length;
     $("#nLista").textContent=lista.length; $("#nMatch").textContent=S.coincid.length; $("#nRev").textContent=np;
     $("#tabRev").style.display = (np || S.tab==="revisar") ? "" : "none";
-    document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("activo", b.dataset.tab===S.tab && ["lista","matches","revisar","adopcion","adop_form","solicitud"].includes(S.vista)));
+    document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("activo", b.dataset.tab===S.tab && ["lista","matches","revisar","adopcion","adop_form","solicitud","equipo"].includes(S.vista)));
+    const te=$("#tabEquipo"); if(te){ te.style.display=S.admin?"":"none"; const nn=S.eq.ayudantes.filter(a=>a.estado==="nuevo").length; $("#nEquipo").textContent=nn; $("#nEquipo").style.display=nn?"":"none"; }
   }
-  const modoAdop=["adopcion","adop_form","solicitud"].includes(S.vista);
+  const modoAdop=["adopcion","adop_form","solicitud","equipo"].includes(S.vista);
   if(modoAdop && S.modo!=="lista"){ S.modoAntesAdop=S.modo; setVista("lista"); }
   else if(!modoAdop && S.modoAntesAdop && S.vista!=="form"){ setVista(S.modoAntesAdop); S.modoAntesAdop=null; }
   if(document.body.classList.contains("adop")!==modoAdop){ document.body.classList.toggle("adop",modoAdop); if(!modoAdop && map) setTimeout(()=>map.invalidateSize(),50); }
@@ -458,7 +486,7 @@ function render(){
   if(S.vista!=="form" || (!PUBLICO && !S.pick)) $("#resultados").style.display="none";
   pintarMapa();
   const v=$("#vista");
-  v.innerHTML = ({lista:()=>vistaLista(filtrados()), matches:vistaMatches, revisar:vistaRevisar, detalle:vistaDetalle, form:vistaForm, gracias:vistaGracias, adopcion:vistaAdopcion, adop_form:vistaAnimalForm, solicitud:vistaSolicitud})[S.vista]();
+  v.innerHTML = ({lista:()=>vistaLista(filtrados()), matches:vistaMatches, revisar:vistaRevisar, detalle:vistaDetalle, form:vistaForm, gracias:vistaGracias, adopcion:vistaAdopcion, adop_form:vistaAnimalForm, solicitud:vistaSolicitud, equipo:vistaEquipo})[S.vista]();
   enlazar();
 }
 function fotoMini(r){
@@ -480,6 +508,7 @@ function tarjeta(r){
 function vistaLista(lista){
   const f=S.f, ch=(k,txt,cls)=>`<button class="chip ${cls||""} ${f[k]?"on":""}" data-f="${k}">${txt}</button>`;
   let h="";
+  if(S.prueba) h+=`<div class="aviso prueba">⏳ <b>Estás en periodo de prueba.</b> Tus reportes los revisa otro voluntario o un administrador antes de publicarse. ¡Gracias por sumarte!</div>`;
   if(MODO_DEMO) h+=`<div class="aviso"><b>Modo demo:</b> los datos se guardan solo en este navegador. Para trabajar en equipo conecta Supabase (ver LEEME). ${S.reportes.length?"":'<br><button class="btn chico" id="btnEjemplos" style="margin-top:6px">Cargar ejemplos de prueba</button>'}</div>`;
   h+=`<input class="buscar" id="q" placeholder="Buscar por nombre, color, raza, colonia…" value="${esc(f.q)}">`;
   h+=`<div class="filtros">${ch("perdido","Perdidos","perdido")}${ch("visto","👀 Vistos","visto")}${ch("resguardo","🤲 En resguardo","resguardo")}${ch("reunidos","🏠 Reunidos","reunido")}</div>`;
@@ -525,8 +554,10 @@ function vistaMatches(){
 }
 function vistaRevisar(){
   const p=pendientes();
-  let h=`<p class="ayuda" style="margin:0 0 12px">Reportes enviados por el público con el formulario <b>reportar.html</b>. No aparecen en el mapa hasta que un voluntario los aprueba. Revisa que tengan sentido y que no estén repetidos.</p>`;
-  if(!p.length) return h+`<div class="vacio"><img src="logo.jpg" alt=""><p>Nada pendiente por revisar. 🎉</p></div>`;
+  let h = S.prueba
+    ? `<p class="ayuda" style="margin:0 0 12px">Tus reportes que esperan aprobación. En cuanto otro voluntario o un administrador los revise, aparecerán en el mapa.</p>`
+    : `<p class="ayuda" style="margin:0 0 12px">Reportes enviados por el público (formulario <b>reportar.html</b>) y por voluntarios en periodo de prueba. No aparecen en el mapa hasta que alguien los aprueba. Revisa que tengan sentido y que no estén repetidos.</p>`;
+  if(!p.length) return h+`<div class="vacio"><img src="logo.jpg" alt=""><p>${S.prueba?"No tienes reportes esperando aprobación.":"Nada pendiente por revisar. 🎉"}</p></div>`;
   return h+p.sort((a,b)=>(a.created_at||"").localeCompare(b.created_at||"")).map(tarjeta).join("");
 }
 function vistaDetalle(){
@@ -539,7 +570,9 @@ function vistaDetalle(){
   const titulo = r.nombre_perro || `${ESPECIES[esp(r)].label} ${TIPOS[r.tipo].label.toLowerCase()}`;
   const etiqContacto = {perdido:"Contacto de la familia", visto:"Quién lo reportó", resguardo:"Quién lo tiene en resguardo"}[r.tipo];
   let h=`<div class="detalle"><button class="volver" data-volver>← Volver</button>`;
-  if(r.estado==="pendiente") h+=`<div class="revision"><b>Reporte del público pendiente de revisión.</b> Revisa los datos (puedes editarlos) y apruébalo para que aparezca en el mapa.
+  if(r.estado==="pendiente") h+= S.prueba
+    ? `<div class="revision"><b>⏳ En revisión.</b> Otro voluntario o un administrador lo aprobará pronto. Mientras tanto puedes editarlo si algo cambió.</div>`
+    : `<div class="revision"><b>${r.created_by?"Reporte de un voluntario en periodo de prueba":"Reporte del público"}, pendiente de revisión.</b> Revisa los datos (puedes editarlos) y apruébalo para que aparezca en el mapa.
       <div class="acciones"><button class="btn chico verde" data-aprobar>✅ Aprobar</button><button class="btn chico rojo" data-rechazar>Rechazar y borrar</button></div></div>`;
   h+= u ? `<img class="fotoGrande" src="${esc(u)}" alt="Foto">` : "";
   h+=`<div>${badges(r)}</div><h2 style="margin-top:8px">${esc(titulo)}</h2>
@@ -560,8 +593,8 @@ function vistaDetalle(){
   }
   if(r.fuente_url && /^https?:\/\//i.test(r.fuente_url)) h+=`<p><a href="${esc(r.fuente_url)}" target="_blank" rel="noopener">🔗 Ver publicación original</a></p>`;
   h+=`<p><a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">🗺️ Abrir en Google Maps</a></p>
-    <div class="acciones"><button class="btn chico" data-copiar>📋 Copiar ficha para compartir</button><button class="btn chico" data-editar>✏️ Editar</button></div>`;
-  if(r.estado!=="pendiente"){
+    <div class="acciones">${r.estado!=="pendiente"?`<button class="btn chico primario" data-compartir>📤 Compartir cartel</button>`:""}${puedeCambiar(r)?`<button class="btn chico" data-editar>✏️ Editar</button>`:""}</div>`;
+  if(r.estado!=="pendiente" && puedeCambiar(r)){
     h+=`<div class="acciones">${r.estado==="activo"
         ? `<button class="btn chico verde" data-estado="reunido">🏠 ${r.tipo==="perdido"?"¡Ya regresó a casa!":"Ya está con su familia / adoptado"}</button>`
         : `<button class="btn chico borde" data-estado="activo">Reabrir reporte</button>`}
@@ -635,7 +668,7 @@ function vistaForm(){
     ${PUBLICO?"":`<p class="ayuda" style="margin-top:-6px">Si la publicación no trae teléfono, basta con el nombre de quien publicó o la liga de Facebook.</p>`}
     <div class="campo"><label for="fFuente">Liga de la publicación (Facebook, grupo, etc.)</label><input type="url" id="fFuente" maxlength="500" value="${esc(F.fuente_url||"")}" placeholder="https://facebook.com/…"></div>
     ${PUBLICO?`<div class="campo oculto" aria-hidden="true"><label>Sitio web</label><input type="text" id="fWeb" tabindex="-1" autocomplete="off"></div>
-      <div class="campo"><label class="consent"><input type="checkbox" id="fConsent" ${F.consent?"checked":""}> <span>Acepto que los voluntarios de Sherlock Paws vean estos datos de contacto para ayudar a reunir al animal con su familia.</span></label></div>`:""}
+      <div class="campo"><label class="consent"><input type="checkbox" id="fConsent" ${F.consent?"checked":""}> <span>${F.tipo==="visto"?"Acepto que los voluntarios de Sherlock Paws vean estos datos de contacto para ayudar a reunir al animal con su familia.":"Acepto que mi nombre y teléfono aparezcan en la ficha pública y en el cartel del reporte para que puedan contactarme, y que los voluntarios de Sherlock Paws los vean."}</span></label></div>`:""}
     ${dups}
     <div class="acciones"><button type="submit" class="btn primario">${S.editId?"Guardar cambios":(PUBLICO?"Enviar reporte":"Guardar reporte")}</button></div>
   </form>`;
@@ -643,7 +676,8 @@ function vistaForm(){
 function vistaGracias(){
   return `<div class="gracias"><img src="logo.jpg" alt=""><h2 style="color:var(--cafe)">¡Gracias! 🐾</h2>
     <p>Recibimos tu reporte. Un voluntario lo revisará y, si encontramos una coincidencia, te contactaremos.</p>
-    <button class="btn primario" data-otro>Hacer otro reporte</button></div>`;
+    <button class="btn primario" data-otro>Hacer otro reporte</button>
+    <p class="ayuda" style="margin-top:16px">¿Te gustaría ayudar a más perritos y gatitos? <a href="ayudar.html">Súmate aquí</a> 🐾</p></div>`;
 }
 
 /* ---------- Autocompletado (razas) ---------- */
@@ -691,6 +725,7 @@ function enlazar(){
   on("[data-descartar]", async (b,e)=>{ e.stopPropagation(); const [p,vv]=b.dataset.descartar.split("|");
     try{ await Store.descartar(p,vv); S.descartes.add(p+"|"+vv); capaMatch.clearLayers(); render(); toast("Coincidencia descartada"); }catch(err){ toast("Error: "+err.message); } });
   on("[data-copiar]", async ()=>{ const r=S.reportes.find(x=>x.id===S.sel); toast(await copiar(ficha(r))?"Ficha copiada: pégala en Facebook o WhatsApp":"No se pudo copiar"); });
+  on("[data-compartir]", ()=>{ const r=S.reportes.find(x=>x.id===S.sel); if(!r) return; if(!window.SP_Compartir) return toast("Falta el archivo compartir.js"); SP_Compartir.abrir(r, Store.urlFoto(r.foto_path)); });
   on("[data-editar]", ()=>abrirForm(S.sel));
   on("[data-estado]", b=>cambiar(S.sel,{estado:b.dataset.estado}, b.dataset.estado==="reunido"?"¡Qué alegría! Marcado como reunido 🏠":"Reporte reabierto"));
   on("[data-resguardar]", ()=>abrirForm(S.sel, {tipo:"resguardo"}));
@@ -700,6 +735,7 @@ function enlazar(){
   on("[data-otro]", ()=>abrirForm(null));
   if(S.vista==="form"){ enlazarForm(); enlazarAuto("fRaza", RAZAS[S.form.especie]); }
   if(["adopcion","adop_form","solicitud"].includes(S.vista)) enlazarAdopcion();
+  if(S.vista==="equipo") enlazarEquipo();
   if(S.vista==="adop_form" && S.adop.form) enlazarAuto("aRaza", RAZAS[S.adop.form.especie]);
 }
 function enlazarForm(){
@@ -996,7 +1032,8 @@ async function guardar(){
     quitarPin(); S.form=null; S.editId=null; S.dups=[]; S.vista=S.tab; restaurarModo();
     calcularCoincidencias();
     const n=S.coincid.filter(m=>m.p.id===r.id||m.v.id===r.id).length;
-    toast(n ? `Guardado. ¡Hay ${n} posible${n>1?"s":""} coincidencia${n>1?"s":""}! 🔎` : "Reporte guardado");
+    if(r.estado==="pendiente") toast("Enviado a revisión ⏳ Aparecerá en el mapa cuando lo aprueben.");
+    else toast(n ? `Guardado. ¡Hay ${n} posible${n>1?"s":""} coincidencia${n>1?"s":""}! 🔎` : "Reporte guardado");
     abrirDetalle(r.id);
   }catch(err){ console.error(err); toast("No se pudo guardar: "+(err.message||err)); }
   finally{ cargando(false); }
@@ -1072,7 +1109,7 @@ function ficha(r){
   if(r.senas) partes.push(`Señas: ${r.senas}`);
   partes.push(`📍 ${r.zona||CFG.CIUDAD} · ${fmtFecha(r.fecha_evento)}`);
   if(r.contacto_telefono) partes.push(`📞 ${r.contacto_nombre?r.contacto_nombre+": ":""}${r.contacto_telefono}`);
-  partes.push(`Mapa: https://www.google.com/maps?q=${r.lat},${r.lng}`);
+  partes.push(r.estado!=="pendiente" && window.SP_Compartir ? `Mapa y más datos: ${SP_Compartir.liga(r.id)}` : `Mapa: https://www.google.com/maps?q=${r.lat},${r.lng}`);
   partes.push("#SherlockPaws #PerrosPerdidosQro #GatosPerdidosQro");
   return partes.join("\n");
 }
@@ -1114,7 +1151,7 @@ function vistaAdopcion(){
     <button class="chip" data-recargar-adop>🔄</button></div>`;
   if(A.sub==="solicitudes" && A.puedeRevisar) return h+vistaListaSolicitudes();
   if(A.sub==="revisores" && S.admin) return h+vistaRevisores();
-  h+=`<div class="acciones" style="margin-bottom:10px"><button class="btn primario chico" data-nuevo-animal>+ Agregar animal en adopción</button>
+  h+=`<div class="acciones" style="margin-bottom:10px">${S.prueba?"":`<button class="btn primario chico" data-nuevo-animal>+ Agregar animal en adopción</button>`}
       <button class="btn chico" data-copiar-pub>🔗 Copiar liga pública</button></div>
       <p class="ayuda" style="margin-top:0">La página pública <b>adopta.html</b> muestra los animales "Disponibles" y "En proceso", y ahí la gente llena la solicitud.</p>`;
   if(!A.animales.length) return h+`<div class="vacio"><img src="logo.jpg" alt=""><p>Aún no hay animales en adopción.</p></div>`;
@@ -1280,6 +1317,118 @@ function enlazarAdopcion(){
   on("[data-rev-quitar]", async b=>{ try{ await Store.revisorQuitar(b.dataset.revQuitar); S.adop.revisores=await Store.revisores(); toast("Revisor quitado"); render(); }catch(err){ toast("Error: "+err.message); } });
 }
 
+/* =====================================================================
+   Equipo (solo administradores): voluntarios y "quieren ayudar"
+   ===================================================================== */
+const AY_ESTADOS={nuevo:"🆕 Nuevo", contactado:"💬 Contactado", activo:"✅ Ya ayuda", descartado:"Descartado"};
+async function cargarEquipo(forzar, silencioso){
+  const E=S.eq; if(E.cargado && !forzar) return render();
+  try{ const [l,a]=await Promise.all([Store.equipo(), Store.ayudantes()]); E.lista=l||[]; E.ayudantes=a||[]; E.error=null; }
+  catch(err){ console.error(err); E.error = /function|does not exist|relation|schema cache/i.test(err.message||"") ? "Falta correr el archivo supabase_equipo.sql en Supabase → SQL Editor." : "No se pudo cargar: "+err.message; }
+  E.cargado=true;
+  if(!silencioso || S.vista==="equipo") render(); else { const nn=E.ayudantes.filter(a=>a.estado==="nuevo").length, ne=$("#nEquipo"); if(ne){ ne.textContent=nn; ne.style.display=nn?"":"none"; } }
+}
+function vistaEquipo(){
+  const E=S.eq;
+  if(!S.admin) return `<p class="ayuda">Solo los administradores ven esta sección.</p>`;
+  const nuevos=E.ayudantes.filter(a=>a.estado==="nuevo").length;
+  let h=`<div class="subtabs">
+    <button class="chip ${E.sub==="voluntarios"?"on":""}" data-eqsub="voluntarios">👥 Voluntarios (${E.lista.length})</button>
+    <button class="chip ${E.sub==="ayudantes"?"on":""}" data-eqsub="ayudantes">🙋 Quieren ayudar${nuevos?` (${nuevos} nuevo${nuevos>1?"s":""})`:` (${E.ayudantes.length})`}</button>
+    <button class="chip" data-eq-recargar title="Actualizar">🔄</button></div>`;
+  if(!E.cargado) return h+`<p class="ayuda">Cargando…</p>`;
+  if(E.error) return h+`<div class="aviso">${esc(E.error)}</div>`;
+  return h+(E.sub==="ayudantes"?vistaAyudantes():vistaVoluntarios());
+}
+function vistaVoluntarios(){
+  const L=S.eq.lista, enP=L.filter(x=>x.en_prueba).length;
+  let h=`<div class="caja-agregar"><b>Agregar voluntario</b>
+    <ol class="ayuda" style="margin:6px 0 8px;padding-left:18px"><li>Crea su cuenta en Supabase → <b>Authentication → Users → Add user</b> (con «Auto Confirm User»).</li><li>Escribe aquí su correo y toca <b>Agregar</b>.</li></ol>
+    <div class="fila"><input type="email" id="eqEmail" placeholder="correo@ejemplo.com" autocomplete="off"><button class="btn primario chico" data-eq-agregar>Agregar</button></div>
+    <label class="consent"><input type="checkbox" id="eqPrueba" checked> <span>Empieza en <b>periodo de prueba</b> (recomendado): sus reportes los revisa alguien más antes de publicarse y no puede cambiar reportes de otros.</span></label></div>`;
+  if(enP) h+=`<p class="ayuda">⏳ ${enP} en periodo de prueba. Cuando veas que suben bien sus reportes, toca <b>«Ya es de confianza»</b>.</p>`;
+  h+=L.map(x=>{
+    const est = x.es_admin ? `<span class="badge b-tam">Admin</span>` : x.en_prueba ? `<span class="badge b-pendiente">⏳ En prueba</span>` : `<span class="badge b-visto">✅ Voluntario</span>`;
+    const yo = S.user && x.user_id===S.user.id;
+    return `<div class="miembro"><div class="t1"><b>${esc(x.email)}</b>${yo?" (tú)":""} ${est}</div>
+      <div class="t2">${Number(x.reportes)||0} reporte${Number(x.reportes)===1?"":"s"} · desde ${x.desde?new Date(x.desde).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}):"—"}</div>
+      ${x.es_admin?"":`<div class="acciones">${x.en_prueba
+          ? `<button class="btn chico verde" data-eq-confianza="${esc(x.user_id)}">✅ Ya es de confianza</button>`
+          : `<button class="btn chico borde" data-eq-enprueba="${esc(x.user_id)}">⏳ Poner en prueba</button>`}
+        <button class="btn chico" data-eq-bienvenida="${esc(x.email)}">💬 Copiar bienvenida</button>
+        <button class="btn chico rojo" data-eq-quitar="${esc(x.user_id)}">Quitar acceso</button></div>`}</div>`;
+  }).join("");
+  return h;
+}
+function vistaAyudantes(){
+  const E=S.eq, A=E.ayudantes, R=window.SP_ROLES_AYUDA||{};
+  const url=new URL("ayudar.html", location.href).href;
+  let h=`<div class="aviso">Comparte esta liga para que más gente se sume: <b>${esc(url.replace(/^https?:\/\//,""))}</b> <button class="btn chico" data-eq-liga>📋 Copiar liga</button></div>`;
+  const cuenta=k=>A.filter(a=>k==="todos"||a.estado===k).length;
+  h+=`<div class="filtros">${[...Object.keys(AY_ESTADOS),"todos"].map(k=>`<button class="chip ${E.filtro===k?"on":""}" data-eqfiltro="${k}">${k==="todos"?"Todos":AY_ESTADOS[k]} (${cuenta(k)})</button>`).join("")}</div>`;
+  const lista=A.filter(a=>E.filtro==="todos"||a.estado===E.filtro);
+  if(!lista.length) return h+`<div class="vacio"><img src="logo.jpg" alt=""><p>${A.length?"Nadie en este grupo.":"Aún nadie ha llenado el formulario. ¡Comparte la liga!"}</p></div>`;
+  return h+lista.map(a=>{
+    const tel=telWa(a.whatsapp), nombre=String(a.nombre||"").trim().split(/\s+/)[0];
+    const msg=encodeURIComponent(`¡Hola ${nombre}! Soy de Sherlock Paws 🐾 Muchas gracias por querer ayudar a los perritos y gatitos de Querétaro. ¿Tienes un momento para platicar cómo te gustaría participar?`);
+    return `<div class="ayudante" data-ay="${esc(a.id)}">
+      <div class="t1"><b>${esc(a.nombre)}</b>${a.zona?` · 📍 ${esc(a.zona)}`:""} <span class="badge ${a.estado==="nuevo"?"b-pendiente":a.estado==="activo"?"b-visto":"b-tam"}">${AY_ESTADOS[a.estado]||a.estado}</span></div>
+      <div class="t2">${a.created_at?new Date(a.created_at).toLocaleDateString("es-MX",{day:"numeric",month:"short"}):""} · 📱 ${esc(a.whatsapp)}${a.tiene_auto?" · 🚗 tiene auto":""}${a.disponibilidad?` · 🕐 ${esc(a.disponibilidad)}`:""}</div>
+      <div class="roles">${(a.roles||[]).map(k=>`<span class="rol-chip">${R[k]?R[k].em+" "+esc(R[k].txt):esc(k)}</span>`).join("")}</div>
+      ${a.mensaje?`<p class="msj">“${esc(a.mensaje)}”</p>`:""}
+      <div class="acciones">${tel?`<a class="btn verde chico" href="https://wa.me/${tel}?text=${msg}" target="_blank" rel="noopener" data-ay-wa="${esc(a.id)}">WhatsApp</a>`:""}
+        <select data-ay-estado="${esc(a.id)}">${Object.entries(AY_ESTADOS).map(([k,t])=>`<option value="${k}" ${a.estado===k?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="campo" style="margin:8px 0 0"><textarea data-ay-notas="${esc(a.id)}" maxlength="1000" placeholder="Notas (solo administradores)">${esc(a.notas||"")}</textarea></div>
+      <div class="acciones"><button class="btn chico" data-ay-guardar="${esc(a.id)}">Guardar notas</button><button class="btn chico rojo" data-ay-borrar="${esc(a.id)}">Borrar</button></div></div>`;
+  }).join("");
+}
+function bienvenida(email){
+  const url=new URL("./", location.href).href;
+  return `¡Hola! 🐾 Bienvenida/o a *Sherlock Paws*, gracias por sumarte a ayudar a que perritos y gatitos vuelvan a casa.
+
+Entra aquí: ${url}
+📧 Correo: ${email}
+🔑 Contraseña: ________
+
+Cómo subir un reporte:
+1. Toca *+ Reportar* y luego *📸 Subir imagen* con la captura de la publicación de Facebook.
+2. La IA llena los datos, recorta la foto del animal y pone el pin. Tú solo revisa que todo esté bien.
+3. Confirma la ubicación en el mapa y guarda.
+
+Al principio tus reportes pasan por una revisión rápida antes de aparecer en el mapa.
+Desde cada reporte puedes tocar *📤 Compartir cartel* para publicarlo en redes con su código QR.
+
+Si algo falla o tienes dudas, escríbeme. ¡Gracias! 💛`;
+}
+function enlazarEquipo(){
+  const v=$("#vista"), on=(sel,fn)=>v.querySelectorAll(sel).forEach(el=>el.onclick=e=>fn(el,e)), E=S.eq;
+  on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); });
+  on("[data-eq-recargar]", ()=>cargarEquipo(true));
+  on("[data-eqfiltro]", b=>{ E.filtro=b.dataset.eqfiltro; render(); });
+  on("[data-eq-liga]", async()=>toast(await copiar(new URL("ayudar.html", location.href).href)?"Liga copiada: compártela en redes o grupos":"No se pudo copiar"));
+  on("[data-eq-agregar]", async()=>{
+    const em=$("#eqEmail").value.trim(); if(!/^\S+@\S+\.\S+$/.test(em)) return toast("Escribe un correo válido");
+    try{ const r=await Store.equipoAgregar(em, $("#eqPrueba").checked);
+      if(r==="no_existe") return toast("No hay ninguna cuenta con ese correo. Créala primero en Supabase → Authentication → Add user.");
+      if(r==="ya_estaba") return toast("Esa persona ya es voluntaria.");
+      await cargarEquipo(true); toast("Voluntario agregado ✅ Copia su mensaje de bienvenida"); }
+    catch(err){ toast("Error: "+err.message); }
+  });
+  on("[data-eq-confianza]", async b=>{ try{ await Store.equipoPrueba(b.dataset.eqConfianza,false); await cargarEquipo(true); toast("Listo: ya publica directo en el mapa ✅"); }catch(err){ toast("Error: "+err.message); } });
+  on("[data-eq-enprueba]", async b=>{ try{ await Store.equipoPrueba(b.dataset.eqEnprueba,true); await cargarEquipo(true); toast("Puesto en periodo de prueba ⏳"); }catch(err){ toast("Error: "+err.message); } });
+  on("[data-eq-bienvenida]", async b=>toast(await copiar(bienvenida(b.dataset.eqBienvenida))?"Mensaje copiado: pégalo en WhatsApp y pon su contraseña":"No se pudo copiar"));
+  on("[data-eq-quitar]", b=>confirmar(b, async()=>{ try{ const r=await Store.equipoQuitar(b.dataset.eqQuitar);
+      if(r==="es_admin") return toast("No se puede quitar a un administrador desde aquí.");
+      await cargarEquipo(true); toast("Acceso quitado. Su cuenta sigue existiendo, pero ya no entra a Sherlock Paws."); }catch(err){ toast("Error: "+err.message); } }));
+  v.querySelectorAll("[data-ay-estado]").forEach(sel=>sel.onchange=async()=>{
+    try{ const n=await Store.ayudanteActualizar(sel.dataset.ayEstado,{estado:sel.value}); E.ayudantes=E.ayudantes.map(x=>x.id===n.id?n:x); toast("Estado actualizado"); render(); }catch(err){ toast("Error: "+err.message); } });
+  on("[data-ay-wa]", async b=>{ const a=E.ayudantes.find(x=>x.id===b.dataset.ayWa);
+    if(a && a.estado==="nuevo"){ try{ const n=await Store.ayudanteActualizar(a.id,{estado:"contactado"}); E.ayudantes=E.ayudantes.map(x=>x.id===n.id?n:x); setTimeout(render,300); }catch(e){} } });
+  on("[data-ay-guardar]", async b=>{ const id=b.dataset.ayGuardar, t=v.querySelector(`[data-ay-notas="${id}"]`);
+    try{ const n=await Store.ayudanteActualizar(id,{notas:t.value.trim()||null}); E.ayudantes=E.ayudantes.map(x=>x.id===n.id?n:x); toast("Notas guardadas"); }catch(err){ toast("Error: "+err.message); } });
+  on("[data-ay-borrar]", b=>confirmar(b, async()=>{ try{ await Store.ayudanteBorrar(b.dataset.ayBorrar); E.ayudantes=E.ayudantes.filter(x=>x.id!==b.dataset.ayBorrar); toast("Borrado"); render(); }catch(err){ toast("Error: "+err.message); } }));
+}
+
 /* ---------- Panel móvil ---------- */
 // Modos de vista: "mapa" (solo mapa), "ambos" (mapa + lista) y "lista" (pantalla completa)
 const MODOS={min:"mapa",mid:"ambos",max:"lista"};
@@ -1339,11 +1488,14 @@ async function arrancarApp(){
     $("#btnSalir").style.display="none"; return;
   }
   try{ S.admin=await Store.esAdmin(); }catch(e){ S.admin=false; }
+  try{ S.prueba=!S.admin && await Store.enPrueba(); }catch(e){ S.prueba=false; }
   try{ await cargarDatos(); }catch(err){ console.error(err); toast("No se pudieron cargar los reportes: "+err.message); }
   render();
   const m=/^#r-(.+)$/.exec(location.hash);
   if(m && S.reportes.some(r=>r.id===m[1])) abrirDetalle(m[1]);
   const ms=/^#s-(.+)$/.exec(location.hash);
+  if(location.hash==="#equipo" && S.admin){ S.tab="equipo"; S.vista="equipo"; S.eq.sub="ayudantes"; render(); cargarEquipo(true); }
+  else if(S.admin) cargarEquipo(true, true);   // para el contador de "quieren ayudar"
   if(ms){ S.tab="adopcion"; S.vista="adopcion"; await cargarAdopcion(); if(S.adop.solicitudes.some(x=>x.id===ms[1])){ S.adop.sub="solicitudes"; abrirSolicitud(ms[1]); } else render(); }
   if(!MODO_DEMO){
     setInterval(()=>refrescarDatos(false),60000);
@@ -1370,6 +1522,7 @@ async function inicio(){
     if(S.vista==="form") return toast("Termina o cancela el reporte primero");
     S.tab=b.dataset.tab; S.vista=S.tab; S.sel=null; capaMatch.clearLayers(); limpiarHash(); render();
     if(S.tab==="adopcion") cargarAdopcion();
+    if(S.tab==="equipo") cargarEquipo(true);
   });
   if(typeof L==="undefined"){ document.body.innerHTML='<p style="padding:20px">No se pudo cargar el mapa. Revisa tu conexión a internet y recarga.</p>'; return; }
   if(MODO_DEMO){ S.user=await Store.iniciar(); return arrancarApp(); }
