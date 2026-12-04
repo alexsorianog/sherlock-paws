@@ -360,3 +360,19 @@ body.pick #panel{display:none}
 .login-publico{margin-top:16px;padding-top:12px;border-top:1px solid var(--linea);text-align:center}
 .login-publico .acciones{justify-content:center;flex-wrap:wrap}
 .guia h2{margin-top:18px}
+
+/* ---------- Comunidad: liga del dueño, muro y aliados ---------- */
+.liga-dueno{background:#fff8e6;border:1.5px solid #f0d08a;border-radius:14px;padding:12px;margin:14px auto;max-width:520px;text-align:left}
+.liga-dueno input{width:100%;box-sizing:border-box;border:1.5px solid var(--linea);border-radius:10px;padding:9px;font-size:13px;margin:6px 0;background:#fff}
+.logo-ali{width:64px;height:64px;object-fit:contain;border-radius:10px;border:1px solid var(--linea);display:block;margin:4px 0;background:#fff}
+.logo-ali.chico{width:32px;height:32px;display:inline-block;vertical-align:middle;margin:0 6px 0 0}
+h4.anio,p.anio{margin:14px 0 6px;color:var(--cafe);font-weight:800}
+.muro-nombres{display:flex;flex-wrap:wrap;gap:6px}
+.muro-nombre{background:#fff3df;border:1px solid #f0d9ad;color:var(--cafe);border-radius:999px;padding:5px 11px;font-size:14px;font-weight:600}
+.aliados{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.aliado{display:flex;gap:10px;border:1px solid var(--linea);border-radius:12px;padding:10px;background:#fff}
+.aliado img,.aliado-ini{width:64px;height:64px;flex:none;border-radius:12px;object-fit:contain;background:#fbf5ea}
+.aliado-ini{display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:var(--cafe)}
+.aliado .cuerpo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aliado .ofrece{font-size:13.5px;color:#3b2a1a}
+.aliado .acciones{margin-top:6px}

@@ -9,10 +9,12 @@
 <meta property="og:image" content="logo.jpg">
 <meta name="theme-color" content="#5b3a1e">
 <link rel="icon" href="icono-192.png">
-<link rel="stylesheet" href="estilos.css?v=18">
-<script src="aviso-datos.js?v=18"></script>
-<script src="sitio-datos.js?v=18"></script>
-<script src="publico.js?v=18"></script>
+<link rel="stylesheet" href="estilos.css?v=19">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=19"></script>
+<script src="aviso-datos.js?v=19"></script>
+<script src="sitio-datos.js?v=19"></script>
+<script src="publico.js?v=19"></script>
 </head>
 <body class="pagina">
 <header>
@@ -39,8 +41,53 @@
        '<li>🙋 <a href="ayudar.html">Súmate</a>: búsquedas en tu colonia, hogar temporal, transporte o fotos para adopción.</li>' +
        '<li>🏡 <a href="adopta.html">Adopta</a> o recomienda a alguien que quiera adoptar.</li>' +
        '<li>📢 Cuéntale a tu veterinaria, tienda de mascotas o vecinos que existe <b>sherlockpaws.org</b>.</li></ul></div>';
+  h += '<div id="muro"></div>';
   h += P.nav("apoya.html");
   document.getElementById("contenido").innerHTML = h;
+
+  // ---------- Muro de agradecimiento y negocios aliados ----------
+  var TIPO_ALI = {veterinaria:"🩺 Veterinaria", tienda:"🛍️ Tienda de mascotas", estetica:"✂️ Estética", albergue:"🏠 Albergue o rescatistas", negocio:"🏪 Negocio", otro:"✨ Aliado"};
+  var EMO = {especie:"🥫", dinero:"💛", servicio:"🚗", otro:"✨"};
+  function cargar(){
+    if (P.DEMO) {
+      var d = P.leerDemo("sp_donativos_demo_v1").filter(function(x){ return x.publicar; }).map(function(x){ return {nombre: x.anonimo ? null : x.nombre, tipo: x.tipo, anio: +String(x.fecha||"").slice(0,4)}; });
+      var a = P.leerDemo("sp_aliados_demo_v1").filter(function(x){ return x.activo !== false; });
+      return Promise.resolve({donadores: d, aliados: a});
+    }
+    return P.rpc("sp_publico_gracias");
+  }
+  cargar().then(function(g){
+    g = g || {donadores: [], aliados: []};
+    var m = "";
+    var porAnio = {};
+    (g.donadores || []).forEach(function(x){ (porAnio[x.anio] = porAnio[x.anio] || []).push(x); });
+    var anios = Object.keys(porAnio).sort().reverse();
+    if (anios.length) {
+      m += '<div class="mant-caja muro"><h4>💛 Gracias a quienes nos apoyan</h4>';
+      anios.forEach(function(y){
+        var con = porAnio[y].filter(function(x){ return x.nombre; }), anon = porAnio[y].length - con.length;
+        m += '<p class="anio">' + esc(y) + '</p><div class="muro-nombres">' + con.map(function(x){ return '<span class="muro-nombre">' + (EMO[x.tipo]||"💛") + " " + esc(x.nombre) + "</span>"; }).join("") + "</div>" +
+             (anon ? '<p class="ayuda">…y ' + anon + (anon === 1 ? " persona más que prefirió" : " personas más que prefirieron") + " no dar su nombre. 💛</p>" : "");
+      });
+      m += "</div>";
+    }
+    if ((g.aliados || []).length) {
+      m += '<div class="mant-caja"><h4>🤝 Negocios aliados</h4><p class="ayuda">Negocios de Querétaro que apoyan a los perritos y gatitos. ¡Visítalos!</p><div class="aliados">';
+      g.aliados.forEach(function(a){
+        var wa = String(a.whatsapp || "").replace(/\D/g, ""); if (wa.length === 10) wa = "52" + wa;
+        var logo = a.logo_path ? P.urlFoto(a.logo_path) : "";
+        m += '<div class="aliado">' + (logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : '<div class="aliado-ini">' + esc((a.nombre||"?").slice(0,1)) + "</div>") +
+             '<div class="cuerpo"><b>' + esc(a.nombre) + '</b><span class="ayuda">' + (TIPO_ALI[a.tipo]||"") + (a.zona ? " · 📍 " + esc(a.zona) : "") + "</span>" +
+             (a.ofrece ? '<span class="ofrece">' + esc(a.ofrece) + "</span>" : "") +
+             '<div class="acciones">' + (a.liga && /^https?:\/\//i.test(a.liga) ? '<a class="btn chico" href="' + esc(a.liga) + '" target="_blank" rel="noopener">Visitar</a>' : "") +
+             (wa ? '<a class="btn chico verde" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : "") + "</div></div></div>";
+      });
+      m += "</div></div>";
+    }
+    var contacto = wa ? "https://wa.me/" + wa + "?text=" + encodeURIComponent("¡Hola! Tengo un negocio y me gustaría ser aliado de Sherlock Paws 🐾") : (A.correo ? "mailto:" + A.correo + "?subject=" + encodeURIComponent("Quiero ser aliado de Sherlock Paws") : "");
+    if (contacto) m += '<p class="ayuda" style="text-align:center">¿Tienes un negocio y quieres ser aliado? <a href="' + esc(contacto) + '" target="_blank" rel="noopener">Escríbenos</a> 🤝</p>';
+    document.getElementById("muro").innerHTML = m;
+  }).catch(function(e){ console.warn("Muro:", e); });
 })();
 </script>
 </body>

@@ -267,3 +267,20 @@ Con esto ya no hace falta revisar *Usage* ni exportar tablas a mano en Supabase.
 Desde entonces, cada reporte aprobado se publica también en el canal, con su foto, zona y liga a la ficha (sin teléfonos).
 
 **Recordatorios:** todos los días a las 10:00 a.m., el grupo de voluntarios recibe la lista de reportes activos con 2 o más semanas sin cambios, incluido quién los subió. Cada reporte se recuerda a lo mucho una vez cada 14 días.
+
+## PARTE 11 · Muro de agradecimiento, negocios aliados, cartel ADÓPTAME y liga privada del dueño
+
+**Instalación:**
+1. Supabase → SQL Editor: corre `supabase_comunidad.sql`. Deben salir 3 ✅.
+2. GitHub: sube los archivos del zip. Incluye los nuevos `mi-reporte.html` y `mi-reporte.js`. **No** trae `aviso-datos.js` ni `sitio-datos.js`, para no borrar lo que ya llenaste.
+3. Cloudflare → Purge Everything.
+
+**💛 Muro de agradecimiento** (👥 Equipo → 💛 Gracias, solo administradores):
+- Registra cada donativo: nombre, tipo, qué donó (privado), fecha y notas.
+- Solo aparece en `apoya.html` si se marca **"Aceptó aparecer en el muro"**. Se puede mostrar como **Anónimo**, y nunca se publican montos.
+
+**🤝 Negocios aliados** (misma pestaña): nombre, tipo, cómo ayudan, zona, página, WhatsApp y logo. Se muestran en `apoya.html` si están marcados como visibles.
+
+**🏡 Cartel ADÓPTAME:** en la app (Adopción → abrir un animal → 📤 Compartir cartel ADÓPTAME) y en la página pública de cada animal. Imagen lista para redes con foto, datos, salud, convivencia y un QR a su solicitud.
+
+**🔑 Liga privada del dueño:** quien reporta desde el formulario público recibe una liga `mi-reporte.html#…` para marcar que ya apareció (pasa a "Ya están en casa"), cerrar el reporte, quitar o mostrar su teléfono, actualizar sus datos o borrarlo. La base de datos solo guarda una huella cifrada de la clave, así que ni los voluntarios pueden usarla. `mi-reporte.html` sin liga muestra los reportes enviados desde ese celular.

@@ -153,6 +153,61 @@
     return await new Promise((res,rej)=>{ try{ c.toBlob(b=>b?res(b):rej(new Error("sin imagen")),"image/jpeg",0.9); }catch(err){ rej(err); } });
   }
 
+  /* ---------- Cartel ADÓPTAME ---------- */
+  const NARANJA="#e07a1f";
+  function ligaAdop(id){ return new URL("adopta.html#a-"+id, location.href).href; }
+  function quien(a){ const g=a.especie==="gato", h=a.sexo==="hembra"; return g?(h?"Gatita":"Gatito"):(h?"Perrita":"Perrito"); }
+  function salud(a){ return [a.vacunado&&"vacunad"+(a.sexo==="hembra"?"a":"o"), a.esterilizado&&"esterilizad"+(a.sexo==="hembra"?"a":"o"), a.desparasitado&&"desparasitad"+(a.sexo==="hembra"?"a":"o")].filter(Boolean); }
+  function convive(a){ const c=[a.convive_ninos==="si"&&"niños", a.convive_perros==="si"&&"perros", a.convive_gatos==="si"&&"gatos"].filter(Boolean);
+    return c.length ? "Se lleva bien con "+(c.length>1?c.slice(0,-1).join(", ")+" y "+c[c.length-1]:c[0]) : ""; }
+  function textoAdop(a, url){
+    const L=[`🏡 ¡ADÓPTAME! Soy ${a.nombre}`];
+    L.push(`🐾 ${[quien(a), a.edad, TAMS[a.especie==="gato"?"gato":"perro"][a.tamano]].filter(Boolean).join(" · ")}`);
+    const sl=salud(a); if(sl.length) L.push(`💉 ${sl.join(", ")}`);
+    const cv=convive(a); if(cv) L.push(`💛 ${cv}`);
+    if(a.caracter) L.push(`✨ ${a.caracter}`);
+    L.push(`\nConóceme y llena la solicitud aquí 👉 ${url}`);
+    L.push(`\n#AdoptaNoCompres #SherlockPaws #Adopción${ciudad().normalize("NFD").replace(/[^A-Za-z]/g,"")}`);
+    return L.join("\n");
+  }
+  async function dibujarAdop(a, fotoUrl, url, conFoto){
+    const W=1080, H=1350, c=document.createElement("canvas"); c.width=W; c.height=H;
+    const x=c.getContext("2d"), M=56, e=a.especie==="gato"?"gato":"perro";
+    const [foto, logo] = await Promise.all([conFoto?cargarImg(fotoUrl):null, cargarImg("logo.jpg")]);
+    x.fillStyle=CREMA; x.fillRect(0,0,W,H);
+    x.fillStyle=NARANJA; x.fillRect(0,0,W,196);
+    x.fillStyle="#fff"; x.textAlign="center";
+    ajustar(x, "¡ADÓPTAME!", W-2*M, 110, 50); x.fillText("¡ADÓPTAME!", W/2, 120);
+    x.font=F(700,34); x.globalAlpha=.92; x.fillText(`BUSCO FAMILIA · ${ciudad().toUpperCase()}`, W/2, 172); x.globalAlpha=1;
+    const fy=228, fh=600, fw=W-2*M;
+    x.save(); redondo(x,M,fy,fw,fh,28); x.clip();
+    if(foto){ const k=Math.max(fw/foto.width, fh/foto.height), dw=foto.width*k, dh=foto.height*k; x.drawImage(foto, M+(fw-dw)/2, fy+(fh-dh)*0.35, dw, dh); }
+    else { x.fillStyle="#efe3cf"; x.fillRect(M,fy,fw,fh); x.fillStyle=CAFE; x.font=F(400,220); x.textAlign="center"; x.fillText(e==="gato"?"🐈":"🐕", W/2, fy+fh/2+70); }
+    x.restore(); x.lineWidth=8; x.strokeStyle=NARANJA; redondo(x,M,fy,fw,fh,28); x.stroke();
+    let y=fy+fh+74; x.textAlign="left"; x.fillStyle=CAFE;
+    const nom=String(a.nombre||"").toUpperCase(); ajustar(x, nom, W-2*M, 76, 40, 900); x.fillText(nom, M, y); y+=54;
+    x.font=F(600,36); x.fillStyle="#3b2a1a"; y=parrafo(x, [quien(a), a.edad, TAMS[e][a.tamano]].filter(Boolean).join(" · "), M, y, W-2*M, 46, 1);
+    const sl=salud(a), cv=convive(a);
+    if(sl.length){ x.font=F(700,32); x.fillStyle="#2e8b57"; y=parrafo(x, "✓ "+sl.join("  ✓ "), M, y, W-2*M, 42, 1); }
+    if(cv){ x.font=F(600,32); x.fillStyle=CAFE; y=parrafo(x, cv, M, y, W-2*M, 42, 1); }
+    if(a.caracter && y<H-280){ x.font=F(500,30); x.fillStyle=GRIS; y=parrafo(x, a.caracter, M, y, W-2*M, 40, 1); }
+    const pieY=H-250, T=190;
+    x.fillStyle="#fff"; redondo(x,M-16,pieY-20,W-2*M+32,236,26); x.fill(); x.strokeStyle="#e7dccb"; x.lineWidth=3; x.stroke();
+    qr(x, url, W-M-T, pieY+2, T);
+    const izqW=W-2*M-T-40; let py=pieY+44;
+    x.font=F(800,40); x.fillStyle=NARANJA; py=parrafo(x, "¿Me das un hogar?", M+4, py, izqW, 48, 1);
+    x.font=F(600,30); x.fillStyle=GRIS; parrafo(x, "Escanea el código para conocerme y llenar la solicitud de adopción.", M+4, py+6, izqW, 38, 3);
+    const by=H-36;
+    if(logo){ x.save(); x.beginPath(); x.arc(M+22, by-14, 24, 0, Math.PI*2); x.clip(); x.drawImage(logo, M-2, by-38, 48, 48); x.restore(); }
+    x.font=F(800,30); x.fillStyle=CAFE; x.fillText("Sherlock Paws", M+(logo?56:0), by-4);
+    x.font=F(600,24); x.fillStyle=GRIS; x.textAlign="right"; x.fillText(new URL(url).host.replace(/^www\./,"")+" · ¡Comparte! 🐾", W-M, by-4);
+    return await new Promise((res,rej)=>{ try{ c.toBlob(b=>b?res(b):rej(new Error("sin imagen")),"image/jpeg",0.9); }catch(err){ rej(err); } });
+  }
+  async function cartelAdop(a, fotoUrl, url){
+    try{ return await dibujarAdop(a, fotoUrl, url, true); }
+    catch(e){ console.warn("Cartel sin foto:", e); return await dibujarAdop(a, fotoUrl, url, false); }
+  }
+
   // Si la foto no deja exportar (permisos del servidor), se hace sin foto
   async function cartel(r, fotoUrl, url){
     try{ return await dibujar(r, fotoUrl, url, true); }
@@ -168,7 +223,17 @@
   function aviso(m){ const t=document.getElementById("toast"); if(!t) return; t.textContent=m; t.classList.add("ver"); clearTimeout(aviso._t); aviso._t=setTimeout(()=>t.classList.remove("ver"),3600); }
 
   async function abrir(r, fotoUrl){
-    const url=liga(r.id), txt=texto(r,url);
+    const url=liga(r.id);
+    return ventana({url, txt:texto(r,url), nombre:r.nombre_perro||r.tipo||"reporte", generar:()=>cartel(r, fotoUrl, url),
+      ayuda:"Comparte la imagen en Facebook, Instagram o tu estado de WhatsApp y pega el texto en la descripción. El QR lleva a la ficha con mapa."});
+  }
+  async function abrirAdopcion(a, fotoUrl){
+    const url=ligaAdop(a.id);
+    return ventana({url, txt:textoAdop(a,url), nombre:"adoptame-"+(a.nombre||"peludito"), generar:()=>cartelAdop(a, fotoUrl, url),
+      ayuda:"Comparte la imagen en Facebook, Instagram o tu estado de WhatsApp y pega el texto en la descripción. El QR lleva a su ficha para llenar la solicitud."});
+  }
+  async function ventana(o){
+    const url=o.url, txt=o.txt;
     const d=document.createElement("div"); d.className="modal"; d.id="modalCompartir";
     d.innerHTML=`<div class="modal-caja compartir"><h3>📤 Compartir</h3>
       <div class="cartel-prev"><p class="ayuda">Creando el cartel…</p></div>
@@ -178,16 +243,16 @@
         <button class="btn" data-c="texto">📋 Copiar texto</button>
         <button class="btn" data-c="liga">🔗 Copiar liga</button>
       </div>
-      <p class="ayuda">Comparte la imagen en Facebook, Instagram o tu estado de WhatsApp y pega el texto en la descripción. El QR lleva a la ficha con mapa.</p>
+      <p class="ayuda">${o.ayuda}</p>
       <div class="acciones"><button class="btn borde chico" data-c="cerrar">Cerrar</button></div></div>`;
     document.body.appendChild(d);
     const cerrar=()=>{ if(d._url) URL.revokeObjectURL(d._url); d.remove(); };
     d.addEventListener("click", ev=>{ if(ev.target===d) cerrar(); });
     let blob=null, archivo=null;
-    const nombreArch=`sherlock-paws-${(r.nombre_perro||r.tipo||"reporte").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-")}.jpg`;
+    const nombreArch=`sherlock-paws-${String(o.nombre).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-")}.jpg`;
     d.querySelector("[data-c=cerrar]").onclick=cerrar;
     try{
-      blob=await cartel(r, fotoUrl, url);
+      blob=await o.generar();
       archivo=new File([blob], nombreArch, {type:"image/jpeg"});
       d._url=URL.createObjectURL(blob);
       d.querySelector(".cartel-prev").innerHTML=`<img src="${d._url}" alt="Cartel para compartir">`;
@@ -205,5 +270,5 @@
     d.querySelector("[data-c=liga]").onclick=async()=>aviso(await copiarTxt(url)?"Liga copiada":"No se pudo copiar");
   }
 
-  window.SP_Compartir = { liga, texto, cartel, abrir, telBonito };
+  window.SP_Compartir = { liga, texto, cartel, abrir, telBonito, abrirAdopcion, textoAdop, cartelAdop, ligaAdop };
 })();

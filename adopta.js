@@ -107,6 +107,7 @@ function vDetalle(){
         ${a.necesidades?`<p><b>Cuidados especiales:</b> ${esc(a.necesidades)}</p>`:""}
         ${a.descripcion?`<p>${esc(a.descripcion).replace(/\n/g,"<br>")}</p>`:""}
         <button class="btn primario grande" data-adoptar="${esc(a.id)}">🏡 Quiero adoptar a ${esc(a.nombre)}</button>
+        ${window.SP_Compartir?`<button class="btn grande" data-compartir-ad>📤 Compartir para que encuentre familia</button>`:""}
         <p class="ayuda">Llenarás una solicitud (10–15 min). Ten a la mano foto de tu INE y de tu comprobante de domicilio.</p>
       </div></div>`;
 }
@@ -195,6 +196,7 @@ function actualizarVisibles(){
 function enlazar(){
   const v=$("#contenido"), on=(sel,fn)=>v.querySelectorAll(sel).forEach(el=>el.onclick=e=>fn(el,e));
   on("[data-esp]", b=>{ S.f.especie=b.dataset.esp; render(); });
+  on("[data-compartir-ad]", ()=>{ const a=S.sel; if(a) SP_Compartir.abrirAdopcion(a, a.fotos&&a.fotos[0]?Datos.urlFoto(a.fotos[0]):""); });
   on(".card-adop", el=>{ S.sel=S.animales.find(a=>a.id===el.dataset.id); S.vista="detalle"; try{ history.replaceState(null,"","#a-"+S.sel.id); }catch(e){} render(); });
   on("[data-volver]", ()=>{ S.vista="catalogo"; S.sel=null; try{ history.replaceState(null,"",location.pathname); }catch(e){} render(); });
   on("[data-adoptar]", b=>{ S.sel = b.dataset.adoptar ? S.animales.find(a=>a.id===b.dataset.adoptar) : null; S.vista="form"; S.paso=0; borrador(false); render(); });

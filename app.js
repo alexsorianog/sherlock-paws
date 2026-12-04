@@ -281,6 +281,26 @@ Object.assign(DemoStore, {
   async ayudanteActualizar(id, patch){ const a=this._leer(DEMO_AY), i=a.findIndex(x=>x.id===id); Object.assign(a[i],patch); this._guardar(DEMO_AY,a); return a[i]; },
   async ayudanteBorrar(id){ this._guardar(DEMO_AY, this._leer(DEMO_AY).filter(x=>x.id!==id)); }
 });
+/* ---------- Muro de agradecimiento y aliados (solo administradores) ---------- */
+const DEMO_DON="sp_donativos_demo_v1", DEMO_ALI="sp_aliados_demo_v1";
+function guardarDemo(st, k, o){ const a=st._leer(k); if(o.id){ const i=a.findIndex(x=>x.id===o.id); if(i>=0){ a[i]=Object.assign(a[i],o); st._guardar(k,a); return a[i]; } }
+  const n=Object.assign({id:uuid(), created_at:new Date().toISOString()}, o); a.push(n); st._guardar(k,a); return n; }
+Object.assign(DemoStore, {
+  async donativos(){ return this._leer(DEMO_DON); }, async donativoGuardar(d){ return guardarDemo(this, DEMO_DON, d); },
+  async donativoBorrar(id){ this._guardar(DEMO_DON, this._leer(DEMO_DON).filter(x=>x.id!==id)); },
+  async aliados(){ return this._leer(DEMO_ALI); }, async aliadoGuardar(a){ return guardarDemo(this, DEMO_ALI, a); },
+  async aliadoBorrar(id){ this._guardar(DEMO_ALI, this._leer(DEMO_ALI).filter(x=>x.id!==id)); }
+});
+Object.assign(SupaStore, {
+  async _guardarEn(t, o){ const q = o.id ? this.sb.from(t).update(o).eq("id",o.id) : this.sb.from(t).insert(o); const { data, error } = await q.select().single(); if(error) throw error; return data; },
+  async donativos(){ const { data, error } = await this.sb.from("sp_donativos").select("*").order("fecha",{ascending:false}); if(error) throw error; return data||[]; },
+  async donativoGuardar(d){ return this._guardarEn("sp_donativos", d); },
+  async donativoBorrar(id){ const { error } = await this.sb.from("sp_donativos").delete().eq("id",id); if(error) throw error; },
+  async aliados(){ const { data, error } = await this.sb.from("sp_aliados").select("*").order("orden").order("nombre"); if(error) throw error; return data||[]; },
+  async aliadoGuardar(a){ return this._guardarEn("sp_aliados", a); },
+  async aliadoBorrar(id){ const { error } = await this.sb.from("sp_aliados").delete().eq("id",id); if(error) throw error; }
+});
+
 /* ---------- Mantenimiento (solo administradores) ---------- */
 const DEMO_RESP="sp_respaldos_demo_v1";
 function docVencido(s){   // mismas reglas que sp_docs_vencidos() en supabase_privacidad.sql
@@ -360,6 +380,7 @@ const Store = MODO_DEMO ? DemoStore : SupaStore;
 const S = {
   reportes:[], descartes:new Set(), user:null, admin:false, prueba:false,
   eq:{sub:"voluntarios", lista:[], ayudantes:[], filtro:"nuevo", cargado:false, error:null},
+  muro:{don:[], ali:[], cargado:false, error:null, editDon:null, editAli:null, guardando:false},
   mant:{espacio:null, ultimo:undefined, cargado:false, error:null, trabajando:false, limpieza:null, limpiezaError:null, limpiando:false},
   tab:"lista", vista:"lista",          // lista | matches | revisar | form | detalle | gracias
   sel:null, editId:null, form:null, dups:[], coincid:[],
@@ -723,9 +744,22 @@ function vistaForm(){
     <div class="acciones"><button type="submit" class="btn primario">${S.editId?"Guardar cambios":(PUBLICO?"Enviar reporte":"Guardar reporte")}</button></div>
   </form>`;
 }
+async function nuevaClaveDueno(){
+  const b=new Uint8Array(18); crypto.getRandomValues(b);
+  const token=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+  const h=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return {token, hash:Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,"0")).join("")};
+}
 function vistaGracias(){
+  const L=S.ligaDueno, msg=L?encodeURIComponent(`Mi liga privada de Sherlock Paws para mi reporte (no la compartas): ${L}`):"";
   return `<div class="gracias"><img src="logo.jpg" alt=""><h2 style="color:var(--cafe)">¡Gracias! 🐾</h2>
     <p>Recibimos tu reporte. Un voluntario lo revisará y, si encontramos una coincidencia, te contactaremos.</p>
+    ${L?`<div class="liga-dueno"><b>🔑 Tu liga privada</b>
+      <p class="ayuda">Guárdala: con ella puedes avisar que <b>ya apareció</b>, quitar tu teléfono de la ficha o borrar tu reporte cuando quieras. No la compartas.</p>
+      <input type="text" readonly value="${esc(L)}" id="ligaDueno" onclick="this.select()">
+      <div class="acciones" style="justify-content:center"><button class="btn primario chico" data-copiar-liga>📋 Copiar liga</button>
+        <a class="btn verde chico" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">💬 Guardarla en WhatsApp</a>
+        <a class="btn chico" href="mailto:?subject=${encodeURIComponent("Mi reporte en Sherlock Paws")}&body=${msg}">✉️ Mandármela por correo</a></div></div>`:""}
     <div class="acciones" style="justify-content:center"><a class="btn" href="buscar.html">🔎 Buscar en el mapa</a><a class="btn" href="guia.html">📋 Qué hacer en las primeras 24 horas</a></div>
     <button class="btn primario" data-otro>Hacer otro reporte</button>
     <p class="ayuda" style="margin-top:16px">¿Te gustaría ayudar a más perritos y gatitos? <a href="ayudar.html">Súmate aquí</a> 🐾</p></div>`;
@@ -784,7 +818,8 @@ function enlazar(){
   on("[data-borrar]", b=>confirmar(b, ()=>borrar(S.sel)));
   on("[data-aprobar]", ()=>aprobar(S.sel));
   on("[data-rechazar]", b=>confirmar(b, ()=>rechazar(S.sel)));
-  on("[data-otro]", ()=>abrirForm(null));
+  on("[data-otro]", ()=>{ S.ligaDueno=null; abrirForm(null); });
+  on("[data-copiar-liga]", async()=>toast(await copiar(S.ligaDueno)?"Liga copiada: guárdala en un lugar seguro":"No se pudo copiar; mantén presionado el recuadro para copiarla"));
   if(S.vista==="form"){ enlazarForm(); enlazarAuto("fRaza", RAZAS[S.form.especie]); }
   if(["adopcion","adop_form","solicitud"].includes(S.vista)) enlazarAdopcion();
   if(S.vista==="equipo") enlazarEquipo();
@@ -1072,7 +1107,10 @@ async function guardar(){
     };
     if(PUBLICO){
       reg.radio_km=radioSugerido(F.especie,F.tamano);
+      let clave=null; try{ clave=await nuevaClaveDueno(); reg.token_hash=clave.hash; }catch(e){ console.warn("Sin liga privada:", e); }
       const id=await Store.crearPublico(reg);
+      S.ligaDueno = clave ? new URL(`mi-reporte.html#${id}.${clave.token}`, location.href).href : null;
+      if(clave){ try{ const m=JSON.parse(localStorage.getItem("sp_mis_reportes")||"[]"); m.unshift({id, token:clave.token, fecha:new Date().toISOString(), tipo:reg.tipo, especie:reg.especie, nombre:reg.nombre_perro||reg.raza||""}); localStorage.setItem("sp_mis_reportes", JSON.stringify(m.slice(0,20))); }catch(e){} }
       try{ const n=JSON.parse(localStorage.getItem("sp_envios")||"[]"); n.push(Date.now()); localStorage.setItem("sp_envios",JSON.stringify(n)); }catch(e){}
       Store.avisar(id);
       quitarPin(); S.form=null; S.vista="gracias"; render(); return;
@@ -1241,6 +1279,7 @@ function vistaAnimalForm(){
   return `<form class="form" id="formAnimal">
     <button type="button" class="volver" data-volver-adop>← Volver</button>
     <h2>${F.id?"Editar":"Nuevo animal en adopción"}</h2>
+    ${F.id?`<div class="acciones" style="margin-top:-4px"><button type="button" class="btn chico primario" data-cartel-adop>📤 Compartir cartel ADÓPTAME</button></div>`:""}
     <div class="campo"><div class="seg">${Object.keys(ESPECIES).map(k=>`<button type="button" class="esp ${F.especie===k?"on":""}" data-aespecie="${k}">${ESPECIES[k].em} ${ESPECIES[k].label}</button>`).join("")}</div></div>
     <div class="campo"><label for="aNombre">Nombre *</label><input type="text" id="aNombre" maxlength="60" value="${esc(F.nombre||"")}"></div>
     <div class="campo"><label>Fotos (hasta 6; la primera es la principal)</label><input type="file" id="aFotos" accept="image/*" multiple><div class="fotos-adop">${fotos}</div></div>
@@ -1334,6 +1373,10 @@ function enlazarAdopcion(){
   on("[data-nuevo-animal]", ()=>abrirAnimalForm(null));
   on("[data-animal]", el=>abrirAnimalForm(el.dataset.animal));
   on("[data-sol]", el=>abrirSolicitud(el.dataset.sol));
+  on("[data-cartel-adop]", ()=>{
+    const a=S.adop.animales.find(x=>x.id===S.adop.form.id); if(!a) return toast("Guarda primero los cambios");
+    if(!window.SP_Compartir) return toast("Falta el archivo compartir.js");
+    SP_Compartir.abrirAdopcion(a, a.fotos&&a.fotos[0]?fotoAdop(a.fotos[0]):""); });
   on("[data-volver-adop]", ()=>{ S.adop.form=null; S.vista="adopcion"; limpiarHash(); render(); });
   on("[data-copiar-pub]", async()=>toast(await copiar(urlPublica(""))?"Liga copiada: compártela en Facebook o WhatsApp":"No se pudo copiar"));
   on("[data-copiar-animal]", async()=>{ const F=S.adop.form; toast(await copiar(`🐾 ${F.nombre} busca hogar\n${urlPublica("#a-"+F.id)}`)?"Liga copiada":"No se pudo copiar"); });
@@ -1387,9 +1430,11 @@ function vistaEquipo(){
   let h=`<div class="subtabs">
     <button class="chip ${E.sub==="voluntarios"?"on":""}" data-eqsub="voluntarios">👥 Voluntarios (${E.lista.length})</button>
     <button class="chip ${E.sub==="ayudantes"?"on":""}" data-eqsub="ayudantes">🙋 Quieren ayudar${nuevos?` (${nuevos} nuevo${nuevos>1?"s":""})`:` (${E.ayudantes.length})`}</button>
+    <button class="chip ${E.sub==="gracias"?"on":""}" data-eqsub="gracias">💛 Gracias</button>
     <button class="chip ${E.sub==="mantenimiento"?"on":""}" data-eqsub="mantenimiento">🧹 Mantenimiento${(diasSinRespaldo()??0)>30?" ⚠️":""}</button>
     <button class="chip" data-eq-recargar title="Actualizar">🔄</button></div>`;
   if(E.sub==="mantenimiento") return h+vistaMantenimiento();
+  if(E.sub==="gracias") return h+vistaMuro();
   if(!E.cargado) return h+`<p class="ayuda">Cargando…</p>`;
   if(E.error) return h+`<div class="aviso">${esc(E.error)}</div>`;
   return h+(E.sub==="ayudantes"?vistaAyudantes():vistaVoluntarios());
@@ -1436,6 +1481,87 @@ function vistaAyudantes(){
       <div class="acciones"><button class="btn chico" data-ay-guardar="${esc(a.id)}">Guardar notas</button><button class="btn chico rojo" data-ay-borrar="${esc(a.id)}">Borrar</button></div></div>`;
   }).join("");
 }
+/* ---------- Muro de agradecimiento y negocios aliados ---------- */
+const TIPO_DON={especie:"🥫 En especie", dinero:"💵 Dinero", servicio:"🚗 Servicio o traslado", otro:"✨ Otro"};
+const TIPO_ALI={veterinaria:"🩺 Veterinaria", tienda:"🛍️ Tienda de mascotas", estetica:"✂️ Estética", albergue:"🏠 Albergue o rescatistas", negocio:"🏪 Negocio", otro:"✨ Otro"};
+async function cargarMuro(){
+  const M=S.muro;
+  try{ const [d,a]=await Promise.all([Store.donativos(), Store.aliados()]); M.don=d; M.ali=a; M.error=null; }
+  catch(err){ console.error(err); M.error=/relation|does not exist|schema cache/i.test(err.message||"")?"Falta correr el archivo supabase_comunidad.sql en Supabase → SQL Editor.":"No se pudo cargar: "+err.message; }
+  M.cargado=true; if(S.vista==="equipo" && S.eq.sub==="gracias") render();
+}
+function vistaMuro(){
+  const M=S.muro; if(!M.cargado) return `<p class="ayuda">Cargando…</p>`;
+  if(M.error) return `<div class="aviso">${esc(M.error)}</div>`;
+  const d=M.editDon||{tipo:"especie", fecha:hoyISO(), publicar:false, anonimo:false};
+  const a=M.editAli||{tipo:"veterinaria", activo:true};
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${v===k?"selected":""}>${t}</option>`).join("");
+  let h=`<p class="ayuda">Lo que se publique aquí aparece en <a href="apoya.html" target="_blank" rel="noopener">sherlockpaws.org/apoya.html</a>.</p>`;
+  // Donativos
+  h+=`<div class="mant-caja"><h4>💛 ${d.id?"Editar donativo":"Registrar donativo"}</h4>
+    <div class="campo"><label>Nombre de quien donó *</label><input type="text" id="dNombre" maxlength="80" value="${esc(d.nombre||"")}"></div>
+    <div class="fila" style="gap:8px;flex-wrap:wrap"><div class="campo" style="flex:1;min-width:150px"><label>Tipo</label><select id="dTipo">${opt(TIPO_DON,d.tipo)}</select></div>
+      <div class="campo" style="flex:1;min-width:150px"><label>Fecha</label><input type="date" id="dFecha" value="${esc(d.fecha||hoyISO())}"></div></div>
+    <div class="campo"><label>¿Qué donó? <small>(no se publica)</small></label><input type="text" id="dQue" maxlength="200" placeholder="Ej. 20 kg de croquetas" value="${esc(d.que||"")}"></div>
+    <label class="consent"><input type="checkbox" id="dPublicar" ${d.publicar?"checked":""}> <span><b>Aceptó aparecer en el muro de agradecimiento.</b> Sin esta casilla, el donativo queda solo para ustedes.</span></label>
+    <label class="consent"><input type="checkbox" id="dAnonimo" ${d.anonimo?"checked":""}> <span>Prefiere salir como <b>Anónimo</b></span></label>
+    <div class="campo"><label>Notas internas</label><textarea id="dNotas" maxlength="500">${esc(d.notas||"")}</textarea></div>
+    <div class="acciones"><button class="btn primario chico" data-don-guardar ${M.guardando?"disabled":""}>${d.id?"Guardar cambios":"Agregar"}</button>${d.id?`<button class="btn chico borde" data-don-cancelar>Cancelar</button>`:""}</div></div>`;
+  const porAnio={}; M.don.forEach(x=>{ const y=String(x.fecha||x.created_at||"").slice(0,4); (porAnio[y]=porAnio[y]||[]).push(x); });
+  Object.keys(porAnio).sort().reverse().forEach(y=>{
+    h+=`<h4 class="anio">${esc(y)} · ${porAnio[y].length} donativo${porAnio[y].length===1?"":"s"}</h4>`+porAnio[y].map(x=>`<div class="miembro"><div class="t1"><b>${esc(x.nombre)}</b>${x.anonimo?" <span class='ayuda'>(sale como Anónimo)</span>":""} <span class="badge ${x.publicar?"b-visto":"b-tam"}">${x.publicar?"En el muro":"Privado"}</span></div>
+      <div class="t2">${TIPO_DON[x.tipo]||x.tipo}${x.que?" · "+esc(x.que):""} · ${esc(x.fecha||"")}</div>
+      <div class="acciones"><button class="btn chico" data-don-editar="${esc(x.id)}">✏️ Editar</button><button class="btn chico rojo" data-don-borrar="${esc(x.id)}">Borrar</button></div></div>`).join("");
+  });
+  // Aliados
+  h+=`<div class="mant-caja" style="margin-top:18px"><h4>🤝 ${a.id?"Editar negocio aliado":"Agregar negocio aliado"}</h4>
+    <div class="campo"><label>Nombre *</label><input type="text" id="aNombreAli" maxlength="100" value="${esc(a.nombre||"")}"></div>
+    <div class="fila" style="gap:8px;flex-wrap:wrap"><div class="campo" style="flex:1;min-width:150px"><label>Tipo</label><select id="aTipoAli">${opt(TIPO_ALI,a.tipo)}</select></div>
+      <div class="campo" style="flex:1;min-width:150px"><label>Zona</label><input type="text" id="aZonaAli" maxlength="100" value="${esc(a.zona||"")}" placeholder="Ej. Juriquilla"></div></div>
+    <div class="campo"><label>¿Cómo ayudan?</label><input type="text" id="aOfrece" maxlength="200" value="${esc(a.ofrece||"")}" placeholder="Ej. 10% de descuento a adoptantes · centro de acopio · lector de microchip"></div>
+    <div class="fila" style="gap:8px;flex-wrap:wrap"><div class="campo" style="flex:2;min-width:180px"><label>Página o red social</label><input type="url" id="aLiga" maxlength="300" value="${esc(a.liga||"")}" placeholder="https://..."></div>
+      <div class="campo" style="flex:1;min-width:130px"><label>WhatsApp del negocio</label><input type="tel" id="aWaAli" maxlength="20" value="${esc(a.whatsapp||"")}"></div></div>
+    <div class="campo"><label>Logo</label>${a.logo_path?`<img class="logo-ali" src="${esc(Store.urlFoto(a.logo_path))}" alt="">`:""}<input type="file" id="aLogo" accept="image/*"></div>
+    <label class="consent"><input type="checkbox" id="aActivo" ${a.activo!==false?"checked":""}> <span>Mostrar en la página pública</span></label>
+    <div class="acciones"><button class="btn primario chico" data-ali-guardar ${M.guardando?"disabled":""}>${a.id?"Guardar cambios":"Agregar"}</button>${a.id?`<button class="btn chico borde" data-ali-cancelar>Cancelar</button>`:""}</div></div>`;
+  h+=M.ali.map(x=>`<div class="miembro"><div class="t1">${x.logo_path?`<img class="logo-ali chico" src="${esc(Store.urlFoto(x.logo_path))}" alt="">`:""}<b>${esc(x.nombre)}</b> <span class="badge ${x.activo?"b-visto":"b-tam"}">${x.activo?"Visible":"Oculto"}</span></div>
+    <div class="t2">${TIPO_ALI[x.tipo]||x.tipo}${x.zona?" · "+esc(x.zona):""}${x.ofrece?" · "+esc(x.ofrece):""}</div>
+    <div class="acciones"><button class="btn chico" data-ali-editar="${esc(x.id)}">✏️ Editar</button><button class="btn chico rojo" data-ali-borrar="${esc(x.id)}">Borrar</button></div></div>`).join("");
+  return h;
+}
+function enlazarMuro(v, on){
+  const M=S.muro, val=sel=>{ const el=v.querySelector(sel); return el?el.value.trim():""; };
+  on("[data-don-cancelar]", ()=>{ M.editDon=null; render(); });
+  on("[data-ali-cancelar]", ()=>{ M.editAli=null; render(); });
+  on("[data-don-editar]", b=>{ M.editDon=Object.assign({}, M.don.find(x=>x.id===b.dataset.donEditar)); render(); v.scrollTop=0; });
+  on("[data-ali-editar]", b=>{ M.editAli=Object.assign({}, M.ali.find(x=>x.id===b.dataset.aliEditar)); render(); });
+  on("[data-don-borrar]", b=>confirmar(b, async()=>{ try{ await Store.donativoBorrar(b.dataset.donBorrar); M.don=M.don.filter(x=>x.id!==b.dataset.donBorrar); toast("Donativo borrado"); render(); }catch(e){ toast("Error: "+e.message); } }));
+  on("[data-ali-borrar]", b=>confirmar(b, async()=>{ try{ await Store.aliadoBorrar(b.dataset.aliBorrar); M.ali=M.ali.filter(x=>x.id!==b.dataset.aliBorrar); toast("Aliado borrado"); render(); }catch(e){ toast("Error: "+e.message); } }));
+  on("[data-don-guardar]", async()=>{
+    const nombre=val("#dNombre"); if(!nombre) return toast("Escribe el nombre de quien donó");
+    const d={nombre, tipo:val("#dTipo"), fecha:val("#dFecha")||hoyISO(), que:val("#dQue")||null, notas:val("#dNotas")||null,
+             publicar:v.querySelector("#dPublicar").checked, anonimo:v.querySelector("#dAnonimo").checked};
+    if(M.editDon&&M.editDon.id) d.id=M.editDon.id;
+    M.guardando=true;
+    try{ const n=await Store.donativoGuardar(d); M.don=d.id?M.don.map(x=>x.id===n.id?n:x):[n].concat(M.don); M.editDon=null;
+      toast(n.publicar?"Guardado 💛 Ya aparece en el muro":"Guardado (privado: no aparece en el muro)"); }
+    catch(e){ toast("Error: "+e.message); } finally{ M.guardando=false; render(); }
+  });
+  on("[data-ali-guardar]", async()=>{
+    const nombre=val("#aNombreAli"); if(nombre.length<2) return toast("Escribe el nombre del negocio");
+    let liga=val("#aLiga"); if(liga && !/^https?:\/\//i.test(liga)) liga="https://"+liga;
+    const wa=val("#aWaAli").replace(/[^\d+ ]/g,"");
+    const a={nombre, tipo:val("#aTipoAli"), zona:val("#aZonaAli")||null, ofrece:val("#aOfrece")||null, liga:liga||null, whatsapp:wa||null, activo:v.querySelector("#aActivo").checked};
+    if(M.editAli&&M.editAli.id){ a.id=M.editAli.id; a.logo_path=M.editAli.logo_path||null; }
+    const f=document.getElementById("aLogo"), arch=f&&f.files&&f.files[0];   // leerlo antes de volver a dibujar
+    M.guardando=true; render();
+    try{
+      if(arch){ const blob=await comprimir(arch, 400, 0.85); a.logo_path=await Store.subirFoto(blob); }
+      const n=await Store.aliadoGuardar(a); M.ali=a.id?M.ali.map(x=>x.id===n.id?n:x):M.ali.concat([n]); M.editAli=null; toast("Negocio aliado guardado 🤝");
+    }catch(e){ toast("Error: "+e.message); } finally{ M.guardando=false; render(); }
+  });
+}
+
 /* ---------- Mantenimiento ---------- */
 const LIMITE_ALMACEN = 1024*1024*1024;   // 1 GB del plan gratis de Supabase
 function diasSinRespaldo(){
@@ -1582,8 +1708,9 @@ Si algo falla o tienes dudas, escríbeme. ¡Gracias! 💛`;
 }
 function enlazarEquipo(){
   const v=$("#vista"), on=(sel,fn)=>v.querySelectorAll(sel).forEach(el=>el.onclick=e=>fn(el,e)), E=S.eq;
-  on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); if(E.sub==="mantenimiento") cargarMantenimiento(); });
-  on("[data-eq-recargar]", ()=>{ cargarEquipo(true); if(E.sub==="mantenimiento") cargarMantenimiento(); });
+  on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); if(E.sub==="mantenimiento") cargarMantenimiento(); if(E.sub==="gracias" && !S.muro.cargado) cargarMuro(); });
+  enlazarMuro(v, on);
+  on("[data-eq-recargar]", ()=>{ cargarEquipo(true); if(E.sub==="mantenimiento") cargarMantenimiento(); if(E.sub==="gracias") cargarMuro(); });
   on("[data-mant-respaldo]", ()=>descargarRespaldo());
   on("[data-mant-limpiar]", ()=>limpiarDocumentos(true));
   on("[data-abrir]", b=>{ S.tab="lista"; abrirDetalle(b.dataset.abrir); });
