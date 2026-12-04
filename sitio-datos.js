@@ -5,7 +5,7 @@
    ===================================================================== */
 window.SP_SITIO = {
   // Liga del canal público de Telegram, p. ej. "https://t.me/SherlockPawsQro"
-  canal_telegram: "",
+  canal_telegram: "https://t.me/SherlockPawsQro",
 
   // ---- Página "Apoya" (apoya.html) ----
   // Lo que más necesitan ahora (agrega o quita renglones)
