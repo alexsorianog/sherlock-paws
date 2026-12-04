@@ -212,3 +212,18 @@ Para actualizar algo después (ej. `config.js`): en GitHub abre el archivo → �
 5. Supabase → Authentication → URL Configuration → **Site URL** = `https://tu-dominio`
 
 La liga vieja (`alexsorianog.github.io/sherlock-paws/`) redirige sola al dominio nuevo. Cada voluntario solo tendrá que volver a iniciar sesión una vez.
+
+## PARTE 8 · Mantenimiento (solo administradores)
+
+**Instalación:**
+1. Supabase → SQL Editor: corre `supabase_mantenimiento.sql`. Deben salir 2 ✅.
+2. GitHub: sube `app.js`, `estilos.css`, `respaldo.js`, `index.html`, `reportar.html`, `adopta.html`, `ver.html` y `ayudar.html`.
+
+**Uso** (👥 Equipo → 🧹 Mantenimiento):
+- 📦 **Espacio**: cuánto se ha usado de 1 GB. Es compartido con Tiny Desk. La barra se pone amarilla al 70 % y roja al 90 %.
+- 💾 **Respaldo**: descarga un .zip con tablas para Excel (reportes, adopción, quienes quieren ayudar y voluntarios). No incluye fotos ni INE. Trae datos personales, así que hay que guardarlo en un lugar seguro. Si pasan más de 30 días sin respaldo, a los administradores les sale un aviso al abrir la app.
+- 🧹 **Reportes viejos**: los activos con más de 60 días sin cambios, para marcarlos como "ya en casa" o cerrarlos en un clic.
+
+Con esto ya no hace falta revisar *Usage* ni exportar tablas a mano en Supabase.
+
+**Nota sobre Cloudflare:** el dominio pasa por Cloudflare (nube naranja, SSL en modo **Full**) porque Telcel no llegaba directo a GitHub. Si después de subir cambios no se ven, ve a Cloudflare → Caching → Configuration → **Purge Everything**.

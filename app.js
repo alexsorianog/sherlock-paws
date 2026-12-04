@@ -281,6 +281,42 @@ Object.assign(DemoStore, {
   async ayudanteActualizar(id, patch){ const a=this._leer(DEMO_AY), i=a.findIndex(x=>x.id===id); Object.assign(a[i],patch); this._guardar(DEMO_AY,a); return a[i]; },
   async ayudanteBorrar(id){ this._guardar(DEMO_AY, this._leer(DEMO_AY).filter(x=>x.id!==id)); }
 });
+/* ---------- Mantenimiento (solo administradores) ---------- */
+const DEMO_RESP="sp_respaldos_demo_v1";
+Object.assign(DemoStore, {
+  async espacio(){ let b=0; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); b+=(k.length+(localStorage.getItem(k)||"").length)*2; } }catch(e){}
+    return {total:b, fotos:b, documentos:0, archivos:0, base_datos:0}; },
+  async ultimoRespaldo(){ const a=this._leer(DEMO_RESP); return a.length ? a[a.length-1].created_at : null; },
+  async registrarRespaldo(filas){ const a=this._leer(DEMO_RESP); a.push({created_at:new Date().toISOString(), filas}); this._guardar(DEMO_RESP,a); },
+  async exportarTablas(){
+    return { reportes:this._leer(this._k), adopcion_animales:this._leer(DEMO_ADOP), adopcion_solicitudes:this._leer(DEMO_SOL),
+             quieren_ayudar:this._leer(DEMO_AY), voluntarios:await this.equipo() };
+  }
+});
+Object.assign(SupaStore, {
+  async espacio(){ const { data, error } = await this.sb.rpc("sp_mant_espacio"); if(error) throw error; return data; },
+  async ultimoRespaldo(){ const { data, error } = await this.sb.from("sp_respaldos").select("created_at").order("created_at",{ascending:false}).limit(1); if(error) throw error; return data && data[0] ? data[0].created_at : null; },
+  async registrarRespaldo(filas){ const { error } = await this.sb.from("sp_respaldos").insert({filas}); if(error) throw error; },
+  async _todo(tabla){
+    const out=[];
+    for(let i=0;;i+=1000){
+      const { data, error } = await this.sb.from(tabla).select("*").order("created_at",{ascending:true}).range(i,i+999);
+      if(error) throw error; out.push(...data); if(data.length<1000) break;
+    }
+    return out;
+  },
+  async exportarTablas(){
+    const t={}, errores=[];
+    const uno=async(nombre, fn)=>{ try{ t[nombre]=await fn(); }catch(e){ errores.push(`${nombre}: ${e.message}`); } };
+    await uno("reportes", ()=>this._todo("sp_reportes"));
+    await uno("adopcion_animales", ()=>this._todo("sp_adopcion_animales"));
+    await uno("adopcion_solicitudes", ()=>this._todo("sp_solicitudes"));
+    await uno("quieren_ayudar", ()=>this._todo("sp_ayudantes"));
+    await uno("voluntarios", ()=>this.equipo());
+    if(errores.length) t._errores=errores;
+    return t;
+  }
+});
 Object.assign(SupaStore, {
   async enPrueba(){ const { data, error } = await this.sb.rpc("sp_en_prueba"); if(error) return false; return data===true; },
   async equipo(){ const { data, error } = await this.sb.rpc("sp_equipo_listar"); if(error) throw error; return data||[]; },
@@ -313,6 +349,7 @@ const Store = MODO_DEMO ? DemoStore : SupaStore;
 const S = {
   reportes:[], descartes:new Set(), user:null, admin:false, prueba:false,
   eq:{sub:"voluntarios", lista:[], ayudantes:[], filtro:"nuevo", cargado:false, error:null},
+  mant:{espacio:null, ultimo:undefined, cargado:false, error:null, trabajando:false},
   tab:"lista", vista:"lista",          // lista | matches | revisar | form | detalle | gracias
   sel:null, editId:null, form:null, dups:[], coincid:[],
   f:{ perdido:true, visto:true, resguardo:true, reunidos:false, esp:new Set(["perro","gato"]), tam:new Set(ORDEN_TAM), periodo:"todo", rangos:true, q:"" }
@@ -508,6 +545,8 @@ function tarjeta(r){
 function vistaLista(lista){
   const f=S.f, ch=(k,txt,cls)=>`<button class="chip ${cls||""} ${f[k]?"on":""}" data-f="${k}">${txt}</button>`;
   let h="";
+  const dr=diasSinRespaldo();
+  if(dr!==null && dr>30) h+=`<div class="aviso respaldo">💾 <b>${dr===Infinity?"Aún no han hecho ningún respaldo.":`Han pasado ${dr} días desde el último respaldo.`}</b> Toma un minuto. <button class="btn chico" data-ir-mant>Respaldar ahora</button></div>`;
   if(S.prueba) h+=`<div class="aviso prueba">⏳ <b>Estás en periodo de prueba.</b> Tus reportes los revisa otro voluntario o un administrador antes de publicarse. ¡Gracias por sumarte!</div>`;
   if(MODO_DEMO) h+=`<div class="aviso"><b>Modo demo:</b> los datos se guardan solo en este navegador. Para trabajar en equipo conecta Supabase (ver LEEME). ${S.reportes.length?"":'<br><button class="btn chico" id="btnEjemplos" style="margin-top:6px">Cargar ejemplos de prueba</button>'}</div>`;
   h+=`<input class="buscar" id="q" placeholder="Buscar por nombre, color, raza, colonia…" value="${esc(f.q)}">`;
@@ -725,6 +764,7 @@ function enlazar(){
   on("[data-descartar]", async (b,e)=>{ e.stopPropagation(); const [p,vv]=b.dataset.descartar.split("|");
     try{ await Store.descartar(p,vv); S.descartes.add(p+"|"+vv); capaMatch.clearLayers(); render(); toast("Coincidencia descartada"); }catch(err){ toast("Error: "+err.message); } });
   on("[data-copiar]", async ()=>{ const r=S.reportes.find(x=>x.id===S.sel); toast(await copiar(ficha(r))?"Ficha copiada: pégala en Facebook o WhatsApp":"No se pudo copiar"); });
+  on("[data-ir-mant]", ()=>irAMantenimiento());
   on("[data-compartir]", ()=>{ const r=S.reportes.find(x=>x.id===S.sel); if(!r) return; if(!window.SP_Compartir) return toast("Falta el archivo compartir.js"); SP_Compartir.abrir(r, Store.urlFoto(r.foto_path)); });
   on("[data-editar]", ()=>abrirForm(S.sel));
   on("[data-estado]", b=>cambiar(S.sel,{estado:b.dataset.estado}, b.dataset.estado==="reunido"?"¡Qué alegría! Marcado como reunido 🏠":"Reporte reabierto"));
@@ -1335,7 +1375,9 @@ function vistaEquipo(){
   let h=`<div class="subtabs">
     <button class="chip ${E.sub==="voluntarios"?"on":""}" data-eqsub="voluntarios">👥 Voluntarios (${E.lista.length})</button>
     <button class="chip ${E.sub==="ayudantes"?"on":""}" data-eqsub="ayudantes">🙋 Quieren ayudar${nuevos?` (${nuevos} nuevo${nuevos>1?"s":""})`:` (${E.ayudantes.length})`}</button>
+    <button class="chip ${E.sub==="mantenimiento"?"on":""}" data-eqsub="mantenimiento">🧹 Mantenimiento${(diasSinRespaldo()??0)>30?" ⚠️":""}</button>
     <button class="chip" data-eq-recargar title="Actualizar">🔄</button></div>`;
+  if(E.sub==="mantenimiento") return h+vistaMantenimiento();
   if(!E.cargado) return h+`<p class="ayuda">Cargando…</p>`;
   if(E.error) return h+`<div class="aviso">${esc(E.error)}</div>`;
   return h+(E.sub==="ayudantes"?vistaAyudantes():vistaVoluntarios());
@@ -1382,6 +1424,99 @@ function vistaAyudantes(){
       <div class="acciones"><button class="btn chico" data-ay-guardar="${esc(a.id)}">Guardar notas</button><button class="btn chico rojo" data-ay-borrar="${esc(a.id)}">Borrar</button></div></div>`;
   }).join("");
 }
+/* ---------- Mantenimiento ---------- */
+const LIMITE_ALMACEN = 1024*1024*1024;   // 1 GB del plan gratis de Supabase
+function diasSinRespaldo(){
+  if(!S.admin || S.mant.ultimo===undefined) return null;   // aún no se sabe (o no aplica)
+  if(S.mant.ultimo===null) return Infinity;
+  return Math.floor((Date.now()-new Date(S.mant.ultimo).getTime())/864e5);
+}
+function tamTxt(b){ b=Number(b)||0; if(b<1024*1024) return Math.round(b/1024)+" KB"; if(b<1024*1024*1024) return (b/1048576).toFixed(b<10485760?1:0)+" MB"; return (b/1073741824).toFixed(2)+" GB"; }
+function tituloCorto(r){ return r.nombre_perro || [TAM_TXT(r), r.raza].filter(Boolean).join(" · ") || `${ESPECIES[esp(r)].label} ${TIPOS[r.tipo].label.toLowerCase()}`; }
+function TAM_TXT(r){ try{ return (TAM[esp(r)]||TAM.perro)[r.tamano].label; }catch(e){ return ""; } }
+function irAMantenimiento(){ S.tab="equipo"; S.vista="equipo"; S.eq.sub="mantenimiento"; S.sel=null; render(); cargarEquipo(true); cargarMantenimiento(); }
+function reportesViejos(){
+  const lim=Date.now()-60*864e5;
+  return S.reportes.filter(r=>r.estado==="activo" && new Date(r.updated_at||r.created_at||Date.now()).getTime()<lim)
+    .sort((a,b)=>new Date(a.updated_at||a.created_at)-new Date(b.updated_at||b.created_at));
+}
+async function cargarUltimoRespaldo(){
+  if(!S.admin) return;
+  try{ S.mant.ultimo=await Store.ultimoRespaldo(); }catch(e){ S.mant.ultimo=undefined; }   // si falta el SQL, no molesta con avisos
+}
+async function cargarMantenimiento(){
+  const M=S.mant;
+  try{ const [e,u]=await Promise.all([Store.espacio(), Store.ultimoRespaldo()]); M.espacio=e; M.ultimo=u; M.error=null; }
+  catch(err){ console.error(err); M.error = /function|does not exist|relation|schema cache/i.test(err.message||"") ? "Falta correr el archivo supabase_mantenimiento.sql en Supabase → SQL Editor." : "No se pudo cargar: "+err.message; }
+  M.cargado=true; render();
+}
+function vistaMantenimiento(){
+  const M=S.mant;
+  if(!M.cargado) return `<p class="ayuda">Cargando…</p>`;
+  let h = M.error ? `<div class="aviso">${esc(M.error)}</div>` : "";
+  // Espacio
+  if(M.espacio){
+    const e=M.espacio, pct=Math.min(100, e.total/LIMITE_ALMACEN*100), col=pct>=90?"rojo":pct>=70?"amarillo":"verde";
+    h+=`<div class="mant-caja"><h4>📦 Espacio para fotos y documentos</h4>
+      <div class="barra ${col}"><span style="width:${Math.max(pct,1).toFixed(1)}%"></span></div>
+      <p><b>${tamTxt(e.total)}</b> de 1 GB (${pct.toFixed(pct<10?1:0)} %)</p>
+      <p class="ayuda">Fotos de reportes: ${tamTxt(e.fotos)} · Documentos de adopción: ${tamTxt(e.documentos)}${e.total>e.fotos+e.documentos?` · Tiny Desk y otros: ${tamTxt(e.total-e.fotos-e.documentos)}`:""}.<br>
+      El espacio es compartido con Tiny Desk. ${pct>=90?"⚠️ Ya casi se llena: borren documentos de solicitudes terminadas o consideren el plan Pro de Supabase.":pct>=70?"Conviene empezar a borrar documentos de solicitudes terminadas.":"Todo bien. 👍"}</p></div>`;
+  }
+  // Respaldo
+  const d=diasSinRespaldo();
+  const ult = M.ultimo ? `${new Date(M.ultimo).toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"})} (${d===0?"hoy":d===1?"ayer":`hace ${d} días`})` : "nunca";
+  h+=`<div class="mant-caja"><h4>💾 Respaldo</h4>
+    <p>Último respaldo: <b>${ult}</b> ${d!==null&&d>30?"⚠️":"✅"}</p>
+    <div class="acciones"><button class="btn primario" data-mant-respaldo ${M.trabajando?"disabled":""}>${M.trabajando?"Preparando…":"⬇️ Descargar respaldo"}</button></div>
+    <p class="ayuda">Descarga un archivo .zip con los reportes, la adopción, quienes quieren ayudar y los voluntarios, en tablas que se abren en Excel. No incluye las fotos ni las INE.<br>
+    🔒 Trae teléfonos y datos de solicitantes: guárdalo en un lugar seguro y no lo compartas por WhatsApp. Hagan uno al mes.</p></div>`;
+  // Reportes viejos
+  const V=reportesViejos();
+  h+=`<div class="mant-caja"><h4>🧹 Reportes con más de 60 días sin cambios (${V.length})</h4>`;
+  if(!V.length) h+=`<p class="ayuda">No hay reportes viejos. El mapa está al día. 🎉</p>`;
+  else {
+    h+=`<p class="ayuda">Si ya se resolvieron, márquenlos para que el mapa y las coincidencias sigan siendo confiables. Si siguen vigentes, ábranlos y guárdenlos de nuevo para reiniciar el conteo.</p>`;
+    h+=V.slice(0,50).map(r=>{
+      const dias=Math.floor((Date.now()-new Date(r.updated_at||r.created_at).getTime())/864e5);
+      return `<div class="miembro"><div class="t1"><b>${esc(tituloCorto(r))}</b> · ${esc(r.zona||"sin zona")}</div>
+        <div class="t2">${{perdido:"Perdido",visto:"Visto",resguardo:"En resguardo"}[r.tipo]||r.tipo} · sin cambios hace ${dias} días</div>
+        <div class="acciones"><button class="btn chico verde" data-mant-estado="reunido" data-id="${esc(r.id)}">🏠 Ya en casa</button>
+        <button class="btn chico borde" data-mant-estado="cerrado" data-id="${esc(r.id)}">Cerrar</button>
+        <button class="btn chico" data-abrir="${esc(r.id)}">Ver</button></div></div>`;
+    }).join("");
+    if(V.length>50) h+=`<p class="ayuda">…y ${V.length-50} más.</p>`;
+  }
+  return h+`</div>`;
+}
+async function descargarRespaldo(){
+  const M=S.mant; if(M.trabajando) return;
+  if(!window.SP_Respaldo) return toast("Falta el archivo respaldo.js");
+  M.trabajando=true; render();
+  try{
+    const t=await Store.exportarTablas(), R=window.SP_Respaldo, hoy=hoyISO();
+    const conFoto=(t.reportes||[]).map(r=>Object.assign({}, r, {foto_url:Store.urlFoto(r.foto_path)}));
+    const archivos=[], cuenta={};
+    const agregar=(nombre, filas, primeras, quitar)=>{ if(!filas) return; cuenta[nombre]=filas.length; archivos.push({nombre:nombre+".csv", texto:R.csv(filas, primeras, quitar)}); };
+    agregar("reportes", conFoto, ["created_at","estado","tipo","especie","tamano","nombre_perro","raza","color","sexo","senas","zona","fecha_evento","contacto_nombre","contacto_telefono","contacto_notas","fuente_url","foto_url","lat","lng"], ["huella"]);
+    agregar("adopcion_animales", t.adopcion_animales, ["created_at","estado","nombre","especie","tamano"]);
+    agregar("adopcion_solicitudes", t.adopcion_solicitudes, ["created_at","estado","semaforo","puntos"]);
+    agregar("quieren_ayudar", t.quieren_ayudar, ["created_at","estado","nombre","whatsapp","zona","roles","disponibilidad","tiene_auto","mensaje","notas"]);
+    agregar("voluntarios", t.voluntarios, ["email","es_admin","en_prueba","reportes","desde"]);
+    const total=Object.values(cuenta).reduce((a,b)=>a+b,0);
+    archivos.unshift({nombre:"LEEME.txt", texto:
+`Respaldo de Sherlock Paws · ${new Date().toLocaleString("es-MX")}
+${Object.entries(cuenta).map(([k,v])=>`- ${k}.csv: ${v} fila${v===1?"":"s"}`).join("\n")}
+${t._errores?`\n⚠️ No se pudieron respaldar:\n${t._errores.map(x=>"- "+x).join("\n")}\n`:""}
+No incluye fotos ni documentos (INE, comprobantes): esos siguen en Supabase.
+Contiene datos personales: guárdalo en un lugar seguro.
+`});
+    R.descargar(R.zip(archivos), `sherlock-paws-respaldo-${hoy}.zip`);
+    try{ await Store.registrarRespaldo(total); M.ultimo=new Date().toISOString(); }catch(e){ console.warn(e); }
+    toast(t._errores ? "Respaldo descargado, pero faltó alguna tabla (revisa LEEME.txt)" : `Respaldo descargado ✅ (${total} registros)`);
+  }catch(err){ console.error(err); toast("No se pudo hacer el respaldo: "+err.message); }
+  finally{ M.trabajando=false; render(); }
+}
 function bienvenida(email){
   const url=new URL("./", location.href).href;
   return `¡Hola! 🐾 Bienvenida/o a *Sherlock Paws*, gracias por sumarte a ayudar a que perritos y gatitos vuelvan a casa.
@@ -1402,8 +1537,15 @@ Si algo falla o tienes dudas, escríbeme. ¡Gracias! 💛`;
 }
 function enlazarEquipo(){
   const v=$("#vista"), on=(sel,fn)=>v.querySelectorAll(sel).forEach(el=>el.onclick=e=>fn(el,e)), E=S.eq;
-  on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); });
-  on("[data-eq-recargar]", ()=>cargarEquipo(true));
+  on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); if(E.sub==="mantenimiento") cargarMantenimiento(); });
+  on("[data-eq-recargar]", ()=>{ cargarEquipo(true); if(E.sub==="mantenimiento") cargarMantenimiento(); });
+  on("[data-mant-respaldo]", ()=>descargarRespaldo());
+  on("[data-abrir]", b=>{ S.tab="lista"; abrirDetalle(b.dataset.abrir); });
+  on("[data-mant-estado]", async b=>{
+    const id=b.dataset.id, est=b.dataset.mantEstado;
+    try{ const n=await Store.actualizar(id,{estado:est}); S.reportes=S.reportes.map(x=>x.id===id?Object.assign(x,n):x);
+      toast(est==="reunido"?"Marcado como «ya en casa» 🏠":"Reporte cerrado"); render(); }
+    catch(err){ toast("Error: "+err.message); } });
   on("[data-eqfiltro]", b=>{ E.filtro=b.dataset.eqfiltro; render(); });
   on("[data-eq-liga]", async()=>toast(await copiar(new URL("ayudar.html", location.href).href)?"Liga copiada: compártela en redes o grupos":"No se pudo copiar"));
   on("[data-eq-agregar]", async()=>{
@@ -1496,6 +1638,7 @@ async function arrancarApp(){
   const ms=/^#s-(.+)$/.exec(location.hash);
   if(location.hash==="#equipo" && S.admin){ S.tab="equipo"; S.vista="equipo"; S.eq.sub="ayudantes"; render(); cargarEquipo(true); }
   else if(S.admin) cargarEquipo(true, true);   // para el contador de "quieren ayudar"
+  if(S.admin) cargarUltimoRespaldo().then(()=>{ if(S.vista==="lista") render(); });
   if(ms){ S.tab="adopcion"; S.vista="adopcion"; await cargarAdopcion(); if(S.adop.solicitudes.some(x=>x.id===ms[1])){ S.adop.sub="solicitudes"; abrirSolicitud(ms[1]); } else render(); }
   if(!MODO_DEMO){
     setInterval(()=>refrescarDatos(false),60000);

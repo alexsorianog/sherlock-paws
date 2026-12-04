@@ -314,3 +314,13 @@ body.pick #panel{display:none}
 .roles-ayuda input{margin-top:3px}
 .pagina .form{background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px}
 .pagina .campo input[type=text],.pagina .campo input[type=tel],.pagina .campo textarea{width:100%;box-sizing:border-box}
+
+/* ---------- Mantenimiento ---------- */
+.aviso.respaldo{background:#eef5ff;border-color:#bcd3f2;color:#1d3d66}
+.aviso.respaldo .btn{margin-left:4px}
+.mant-caja{border:1px solid var(--linea);background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.mant-caja h4{margin:0 0 8px;color:var(--cafe);font-size:15px}
+.mant-caja p{margin:6px 0}
+.barra{height:14px;background:#efe6d8;border-radius:8px;overflow:hidden}
+.barra span{display:block;height:100%;border-radius:8px}
+.barra.verde span{background:#2e8b57}.barra.amarillo span{background:#e3a21a}.barra.rojo span{background:#d93a2b}
