@@ -5,11 +5,11 @@
    ===================================================================== */
 window.SP_AVISO = {
   // Nombre completo de la persona responsable de los datos (o de la asociación, si algún día se constituye)
-  responsable: "",
+  responsable: "Alexandro Soriano Gomez",
   // Domicilio para recibir notificaciones (calle, número, colonia, municipio, C.P.)
-  domicilio: "",
+  domicilio: "2DA CDA CTO PUERTA DEL SOL 2 A 5 FRACC PUERTA REAL 76910 CORREGIDORA, QRO",
   // Correo donde la gente puede pedir ver, corregir o borrar sus datos
-  correo: "",
+  correo: "asoriano.mgp@gmail.com",
   // Fecha de la última actualización del aviso
   actualizado: "4 de diciembre de 2026"
 };
