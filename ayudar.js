@@ -55,7 +55,7 @@ window.SP_ROLES_AYUDA = {
       <div class="campo"><label>¿Tienes auto?</label><div class="seg"><button type="button" data-auto="si">Sí</button><button type="button" data-auto="no" class="on esp">No</button></div></div>
       <div class="campo"><label for="aMsg">¿Algo más que quieras contarnos?</label><textarea id="aMsg" maxlength="1000" placeholder="Experiencia con animales, si tienes mascotas, ideas…"></textarea></div>
       <div class="campo" style="position:absolute;left:-5000px" aria-hidden="true"><label for="aWeb">No llenar</label><input type="text" id="aWeb" tabindex="-1" autocomplete="off"></div>
-      <label class="consent"><input type="checkbox" id="aOk"> Acepto que Sherlock Paws me contacte por WhatsApp. Mis datos solo los ven los administradores y no se publican.</label>
+      <label class="consent"><input type="checkbox" id="aOk"> Acepto que Sherlock Paws me contacte por WhatsApp. Mis datos solo los ven los administradores y no se publican. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a>.</label>
       <div class="acciones"><button type="submit" class="btn primario">Quiero ayudar 🐾</button></div>
     </form>`;
     let auto=false;

@@ -227,3 +227,18 @@ La liga vieja (`alexsorianog.github.io/sherlock-paws/`) redirige sola al dominio
 Con esto ya no hace falta revisar *Usage* ni exportar tablas a mano en Supabase.
 
 **Nota sobre Cloudflare:** el dominio pasa por Cloudflare (nube naranja, SSL en modo **Full**) porque Telcel no llegaba directo a GitHub. Si después de subir cambios no se ven, ve a Cloudflare → Caching → Configuration → **Purge Everything**.
+
+## PARTE 9 · Aviso de privacidad y borrado automático de documentos
+
+**Instalación:**
+1. Supabase → SQL Editor: corre `supabase_privacidad.sql`. Deben salir 2 ✅.
+2. GitHub: sube los archivos del zip, incluidos los nuevos `privacidad.html` y `aviso-datos.js`.
+3. Cloudflare → Caching → Configuration → **Purge Everything**.
+4. En GitHub, abre `aviso-datos.js` → ✏️ → llena `responsable`, `domicilio` y `correo` → **Commit changes**. Mientras estén vacíos, el aviso muestra "[pendiente]".
+
+**Qué hace:**
+- `sherlockpaws.org/privacidad.html`: aviso de privacidad integral, conforme a la LFPDPPP de 2025. Hay ligas desde el inicio de sesión, el formulario de reportes, "¿Cómo quieres ayudar?", la página de adopción y las fichas públicas.
+- Solicitud de adopción: un resumen del aviso al inicio y, al final, una casilla obligatoria de **consentimiento expreso** para los datos sensibles (alergias en casa) y patrimoniales (recursos y vivienda). La firma es el nombre escrito.
+- **Borrado automático** de INE y comprobantes: 30 días después de que una solicitud se rechaza o cancela, y 6 meses después de aprobarla o de que deje de tener movimiento. Lo hace la app una vez al día, cuando entra un administrador. Se ve en 👥 Equipo → 🧹 Mantenimiento. Si se cambian los plazos, hay que cambiarlos también en `supabase_privacidad.sql` y en `privacidad.html`.
+
+⚖️ El aviso es un borrador. Conviene que lo revise alguien con conocimiento legal.

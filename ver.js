@@ -31,7 +31,8 @@
     return `<div class="ver-pie">
       <a class="btn" href="reportar.html">📣 Reportar un perrito o gatito</a>
       <a class="btn" href="adopta.html">🏡 Adoptar</a>
-      <a class="btn" href="ayudar.html">🙋 Quiero ayudar</a></div>`;
+      <a class="btn" href="ayudar.html">🙋 Quiero ayudar</a></div>
+      <p class="ayuda" style="text-align:center"><a href="privacidad.html">Aviso de privacidad</a></p>`;
   }
   function noEncontrado(){
     $("#contenido").innerHTML=`<div class="gracias"><img src="logo.jpg" alt=""><h2 style="color:var(--cafe)">Este reporte ya no está disponible</h2>

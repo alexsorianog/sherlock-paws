@@ -283,7 +283,15 @@ Object.assign(DemoStore, {
 });
 /* ---------- Mantenimiento (solo administradores) ---------- */
 const DEMO_RESP="sp_respaldos_demo_v1";
+function docVencido(s){   // mismas reglas que sp_docs_vencidos() en supabase_privacidad.sql
+  if(s.docs_borrados_at || (!s.ine_path && !s.comprobante_path)) return false;
+  const dias=(Date.now()-new Date(s.updated_at||s.created_at).getTime())/864e5;
+  return (["rechazada","cancelada"].includes(s.estado) && dias>30) || (s.estado==="aprobada" && dias>180) || (["nueva","en_revision","visita"].includes(s.estado) && dias>180);
+}
 Object.assign(DemoStore, {
+  async docsVencidos(){ return this._leer(DEMO_SOL).filter(docVencido); },
+  async borrarArchivos(){},
+  async marcarDocsBorrados(ids){ const a=this._leer(DEMO_SOL); let n=0; a.forEach(s=>{ if(ids.includes(s.id) && !s.docs_borrados_at){ s.ine_path=null; s.comprobante_path=null; s.docs_borrados_at=new Date().toISOString(); n++; } }); this._guardar(DEMO_SOL,a); return n; },
   async espacio(){ let b=0; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); b+=(k.length+(localStorage.getItem(k)||"").length)*2; } }catch(e){}
     return {total:b, fotos:b, documentos:0, archivos:0, base_datos:0}; },
   async ultimoRespaldo(){ const a=this._leer(DEMO_RESP); return a.length ? a[a.length-1].created_at : null; },
@@ -295,6 +303,9 @@ Object.assign(DemoStore, {
 });
 Object.assign(SupaStore, {
   async espacio(){ const { data, error } = await this.sb.rpc("sp_mant_espacio"); if(error) throw error; return data; },
+  async docsVencidos(){ const { data, error } = await this.sb.rpc("sp_docs_vencidos"); if(error) throw error; return data||[]; },
+  async borrarArchivos(paths){ if(!paths.length) return; const { error } = await this.sb.storage.from("sp-documentos").remove(paths); if(error) throw error; },
+  async marcarDocsBorrados(ids){ const { data, error } = await this.sb.rpc("sp_docs_marcar_borrados",{p_ids:ids}); if(error) throw error; return data; },
   async ultimoRespaldo(){ const { data, error } = await this.sb.rpc("sp_mant_ultimo_respaldo"); if(error) throw error; return data || null; },
   async registrarRespaldo(filas){ const { data, error } = await this.sb.rpc("sp_mant_registrar_respaldo",{p_filas:filas}); if(error) throw error; return data; },
   async _todo(tabla){
@@ -349,7 +360,7 @@ const Store = MODO_DEMO ? DemoStore : SupaStore;
 const S = {
   reportes:[], descartes:new Set(), user:null, admin:false, prueba:false,
   eq:{sub:"voluntarios", lista:[], ayudantes:[], filtro:"nuevo", cargado:false, error:null},
-  mant:{espacio:null, ultimo:undefined, cargado:false, error:null, trabajando:false},
+  mant:{espacio:null, ultimo:undefined, cargado:false, error:null, trabajando:false, limpieza:null, limpiezaError:null, limpiando:false},
   tab:"lista", vista:"lista",          // lista | matches | revisar | form | detalle | gracias
   sel:null, editId:null, form:null, dups:[], coincid:[],
   f:{ perdido:true, visto:true, resguardo:true, reunidos:false, esp:new Set(["perro","gato"]), tam:new Set(ORDEN_TAM), periodo:"todo", rangos:true, q:"" }
@@ -707,7 +718,7 @@ function vistaForm(){
     ${PUBLICO?"":`<p class="ayuda" style="margin-top:-6px">Si la publicación no trae teléfono, basta con el nombre de quien publicó o la liga de Facebook.</p>`}
     <div class="campo"><label for="fFuente">Liga de la publicación (Facebook, grupo, etc.)</label><input type="url" id="fFuente" maxlength="500" value="${esc(F.fuente_url||"")}" placeholder="https://facebook.com/…"></div>
     ${PUBLICO?`<div class="campo oculto" aria-hidden="true"><label>Sitio web</label><input type="text" id="fWeb" tabindex="-1" autocomplete="off"></div>
-      <div class="campo"><label class="consent"><input type="checkbox" id="fConsent" ${F.consent?"checked":""}> <span>${F.tipo==="visto"?"Acepto que los voluntarios de Sherlock Paws vean estos datos de contacto para ayudar a reunir al animal con su familia.":"Acepto que mi nombre y teléfono aparezcan en la ficha pública y en el cartel del reporte para que puedan contactarme, y que los voluntarios de Sherlock Paws los vean."}</span></label></div>`:""}
+      <div class="campo"><label class="consent"><input type="checkbox" id="fConsent" ${F.consent?"checked":""}> <span>${F.tipo==="visto"?"Acepto que los voluntarios de Sherlock Paws vean estos datos de contacto para ayudar a reunir al animal con su familia.":"Acepto que mi nombre y teléfono aparezcan en la ficha pública y en el cartel del reporte para que puedan contactarme, y que los voluntarios de Sherlock Paws los vean."} <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a>.</span></label></div>`:""}
     ${dups}
     <div class="acciones"><button type="submit" class="btn primario">${S.editId?"Guardar cambios":(PUBLICO?"Enviar reporte":"Guardar reporte")}</button></div>
   </form>`;
@@ -1270,9 +1281,9 @@ function vistaSolicitud(){
     <dl class="datos"><dt>Para</dt><dd>${an?`<b>${esc(an.nombre)}</b> (${an.especie==="gato"?"gato":"perro"})`:"Solicitud general"}</dd>
       <dt>Recibida</dt><dd>${new Date(x.created_at).toLocaleString("es-MX")}</dd>
       <dt>Teléfono</dt><dd>${esc(x.telefono)}</dd><dt>Correo</dt><dd>${esc(x.email||"—")}</dd>
-      <dt>Firma</dt><dd>${esc(r._firma||"—")} ${r._fecha_aceptacion?`· aceptó condiciones el ${new Date(r._fecha_aceptacion).toLocaleDateString("es-MX")}`:""}</dd></dl>
+      <dt>Firma</dt><dd>${esc(r._firma||"—")} ${r._fecha_aceptacion?`· aceptó condiciones el ${new Date(r._fecha_aceptacion).toLocaleDateString("es-MX")}`:""}${r._consiento_datos?" · consintió el tratamiento de datos sensibles y patrimoniales":""}</dd></dl>
     <div class="acciones">${tel?`<a class="btn verde chico" href="https://wa.me/${tel}?text=${msg}" target="_blank" rel="noopener">WhatsApp</a><a class="btn borde chico" href="tel:+${tel}">Llamar</a>`:""}
-      <button class="btn chico" data-doc="ine_path">🪪 Ver identificación</button><button class="btn chico" data-doc="comprobante_path">🏠 Ver comprobante</button></div>
+      ${x.docs_borrados_at?`<span class="ayuda">🗑️ Documentos borrados el ${new Date(x.docs_borrados_at).toLocaleDateString("es-MX")} (aviso de privacidad)</span>`:`<button class="btn chico" data-doc="ine_path">🪪 Ver identificación</button><button class="btn chico" data-doc="comprobante_path">🏠 Ver comprobante</button>`}</div>
     <div class="grupo" style="margin-top:12px"><h3>Seguimiento</h3>
       <div class="campo"><label for="sEstado">Estado</label><select id="sEstado">${Object.entries(SOL_ESTADOS).map(([k,t])=>`<option value="${k}" ${x.estado===k?"selected":""}>${t}</option>`).join("")}</select></div>
       <div class="campo"><label for="sNotas">Notas internas (llamada, visita, acuerdos)</label><textarea id="sNotas" maxlength="3000">${esc(x.notas||"")}</textarea></div>
@@ -1471,6 +1482,13 @@ function vistaMantenimiento(){
     <div class="acciones"><button class="btn primario" data-mant-respaldo ${M.trabajando?"disabled":""}>${M.trabajando?"Preparando…":"⬇️ Descargar respaldo"}</button></div>
     <p class="ayuda">Descarga un archivo .zip con los reportes, la adopción, quienes quieren ayudar y los voluntarios, en tablas que se abren en Excel. No incluye las fotos ni las INE.<br>
     🔒 Trae teléfonos y datos de solicitantes: guárdalo en un lugar seguro y no lo compartas por WhatsApp. Hagan uno al mes.</p></div>`;
+  // Documentos de adopción
+  const Lp=M.limpieza;
+  h+=`<div class="mant-caja"><h4>🗑️ Documentos de adopción</h4>
+    <p class="ayuda">La INE y el comprobante se borran solos: <b>30 días</b> después de rechazar o cancelar una solicitud, y <b>6 meses</b> después de aprobarla o de que deje de tener movimiento (así lo dice el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>). La app lo revisa una vez al día cuando entra un administrador.</p>
+    ${M.limpiezaError?`<div class="aviso">${esc(M.limpiezaError)}</div>`:""}
+    <p>Última revisión: <b>${Lp?`${new Date(Lp.fecha).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} · ${Lp.n?`${Lp.n} solicitud${Lp.n>1?"es":""} con documentos borrados`:"nada que borrar"}`:"aún no"}</b></p>
+    <div class="acciones"><button class="btn chico" data-mant-limpiar ${M.limpiando?"disabled":""}>${M.limpiando?"Revisando…":"Revisar ahora"}</button></div></div>`;
   // Reportes viejos
   const V=reportesViejos();
   h+=`<div class="mant-caja"><h4>🧹 Reportes con más de 60 días sin cambios (${V.length})</h4>`;
@@ -1488,6 +1506,29 @@ function vistaMantenimiento(){
     if(V.length>50) h+=`<p class="ayuda">…y ${V.length-50} más.</p>`;
   }
   return h+`</div>`;
+}
+async function limpiarDocumentos(manual){
+  const M=S.mant; if(!S.admin || M.limpiando) return;
+  const hoy=hoyISO();
+  if(!manual){ try{ if(localStorage.getItem("sp_limpieza_docs")===hoy){ M.limpieza=JSON.parse(localStorage.getItem("sp_limpieza_docs_res")||"null"); return; } }catch(e){} }
+  M.limpiando=true; if(manual) render();
+  try{
+    const v=await Store.docsVencidos();
+    let n=0;
+    if(v.length){
+      await Store.borrarArchivos(v.flatMap(x=>[x.ine_path,x.comprobante_path]).filter(Boolean));
+      n=await Store.marcarDocsBorrados(v.map(x=>x.id)) || v.length;
+      const ids=new Set(v.map(x=>x.id)), ahora=new Date().toISOString();
+      if(S.adop && Array.isArray(S.adop.solicitudes)) S.adop.solicitudes.forEach(s=>{ if(ids.has(s.id)){ s.ine_path=null; s.comprobante_path=null; s.docs_borrados_at=ahora; } });
+    }
+    M.limpieza={fecha:new Date().toISOString(), n}; M.limpiezaError=null;
+    try{ localStorage.setItem("sp_limpieza_docs",hoy); localStorage.setItem("sp_limpieza_docs_res",JSON.stringify(M.limpieza)); }catch(e){}
+    if(manual) toast(n?`Se borraron los documentos de ${n} solicitud${n>1?"es":""} 🗑️`:"No hay documentos por borrar ✅");
+  }catch(err){
+    console.error(err);
+    M.limpiezaError = /function|schema cache/i.test(err.message||"") ? "Falta correr el archivo supabase_privacidad.sql en Supabase → SQL Editor." : "No se pudieron borrar los documentos: "+err.message;
+    if(manual) toast(M.limpiezaError);
+  }finally{ M.limpiando=false; if(manual || S.vista==="equipo") render(); }
 }
 async function descargarRespaldo(){
   const M=S.mant; if(M.trabajando) return;
@@ -1543,6 +1584,7 @@ function enlazarEquipo(){
   on("[data-eqsub]", b=>{ E.sub=b.dataset.eqsub; render(); if(E.sub==="mantenimiento") cargarMantenimiento(); });
   on("[data-eq-recargar]", ()=>{ cargarEquipo(true); if(E.sub==="mantenimiento") cargarMantenimiento(); });
   on("[data-mant-respaldo]", ()=>descargarRespaldo());
+  on("[data-mant-limpiar]", ()=>limpiarDocumentos(true));
   on("[data-abrir]", b=>{ S.tab="lista"; abrirDetalle(b.dataset.abrir); });
   on("[data-mant-estado]", async b=>{
     const id=b.dataset.id, est=b.dataset.mantEstado;
@@ -1642,6 +1684,7 @@ async function arrancarApp(){
   if(location.hash==="#equipo" && S.admin){ S.tab="equipo"; S.vista="equipo"; S.eq.sub="ayudantes"; render(); cargarEquipo(true); }
   else if(S.admin) cargarEquipo(true, true);   // para el contador de "quieren ayudar"
   if(S.admin) cargarUltimoRespaldo().then(()=>{ if(S.vista==="lista") render(); });
+  if(S.admin) setTimeout(()=>limpiarDocumentos(false), 4000);   // borrado automático de documentos vencidos (1 vez al día)
   if(ms){ S.tab="adopcion"; S.vista="adopcion"; await cargarAdopcion(); if(S.adop.solicitudes.some(x=>x.id===ms[1])){ S.adop.sub="solicitudes"; abrirSolicitud(ms[1]); } else render(); }
   if(!MODO_DEMO){
     setInterval(()=>refrescarDatos(false),60000);

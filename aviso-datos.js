@@ -1,0 +1,15 @@
+/* =====================================================================
+   Sherlock Paws · Datos del aviso de privacidad
+   ✏️ ESTE ES EL ÚNICO LUGAR DONDE SE LLENAN. Se editan en GitHub
+   (abre el archivo → lápiz ✏️ → cambia el texto entre comillas → Commit).
+   ===================================================================== */
+window.SP_AVISO = {
+  // Nombre completo de la persona responsable de los datos (o de la asociación, si algún día se constituye)
+  responsable: "",
+  // Domicilio para recibir notificaciones (calle, número, colonia, municipio, C.P.)
+  domicilio: "",
+  // Correo donde la gente puede pedir ver, corregir o borrar sus datos
+  correo: "",
+  // Fecha de la última actualización del aviso
+  actualizado: "4 de diciembre de 2026"
+};

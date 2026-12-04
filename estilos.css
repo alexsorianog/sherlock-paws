@@ -324,3 +324,10 @@ body.pick #panel{display:none}
 .barra{height:14px;background:#efe6d8;border-radius:8px;overflow:hidden}
 .barra span{display:block;height:100%;border-radius:8px}
 .barra.verde span{background:#2e8b57}.barra.amarillo span{background:#e3a21a}.barra.rojo span{background:#d93a2b}
+
+/* ---------- Aviso de privacidad ---------- */
+.aviso-privacidad h1{color:var(--cafe);font-size:24px;margin:6px 0}
+.aviso-privacidad h2{color:var(--cafe);font-size:17px;margin:20px 0 6px}
+.aviso-privacidad p,.aviso-privacidad li{line-height:1.5;color:#3b2a1a}
+.aviso-privacidad ul{padding-left:20px}
+.aviso.aviso-corto{font-size:13px;line-height:1.45}

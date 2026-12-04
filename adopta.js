@@ -84,7 +84,8 @@ function vCatalogo(){
       ${a.fotos&&a.fotos[0]?`<img src="${esc(Datos.urlFoto(a.fotos[0]))}" alt="${esc(a.nombre)}" loading="lazy">`:`<div class="sinfoto">${a.especie==="gato"?"🐈":"🐕"}</div>`}
       <div class="cuerpo"><h3>${esc(a.nombre)}</h3><div>${etiquetas(a)}</div>
       <p class="ayuda">${esc([a.edad, a.raza].filter(Boolean).join(" · "))}</p></div></article>`).join("")}</div>`;
-  h+=`<div class="aviso" style="margin-top:18px">¿Quieres adoptar pero aún no eliges? <button class="btn chico" data-adoptar="">Llenar solicitud general</button></div>`;
+  h+=`<div class="aviso" style="margin-top:18px">¿Quieres adoptar pero aún no eliges? <button class="btn chico" data-adoptar="">Llenar solicitud general</button></div>
+    <p class="ayuda" style="text-align:center;margin-top:14px"><a href="privacidad.html">Aviso de privacidad</a> · <a href="ayudar.html">¿Quieres ayudar?</a></p>`;
   return h;
 }
 const sn={si:"Sí",no:"No",no_se:"No se sabe"};
@@ -125,6 +126,7 @@ function vForm(){
     <div class="progreso"><i style="width:${Math.round((S.paso)/(pasos.length)*100)}%"></i></div>
     <p class="ayuda">Paso ${S.paso+1} de ${pasos.length}: <b>${esc(paso.titulo)}</b> · Tus respuestas se guardan en este celular mientras llenas.</p>
     <form id="formAdop" autocomplete="on">`;
+  if(S.paso===0) h+=`<div class="aviso aviso-corto"><b>🔒 Aviso de privacidad (resumen).</b> Sherlock Paws usará tus datos solo para evaluar tu solicitud, contactarte, hacer la visita y dar seguimiento a la adopción. Incluyen datos sensibles (alergias en casa) y patrimoniales (recursos y vivienda), que solo tratamos con tu consentimiento expreso al final. No se publican ni se venden. Tu INE y tu comprobante se borran solos al cerrar el proceso. Puedes pedir verlos, corregirlos o borrarlos. <a href="privacidad.html" target="_blank" rel="noopener">Lee el aviso completo</a>.</div>`;
   if(paso.seccion) h+=paso.seccion.preguntas.map(p=>`<div class="q-wrap" data-wrap="${p.id}" style="${AD.visible(p,S.r,esp)?"":"display:none"}">${campo(p)}</div>`).join("");
   else if(paso.id==="documentos") h+=`
     <div class="aviso">Tus documentos se guardan de forma privada: solo los ven las personas de Sherlock Paws que revisan solicitudes.</div>
@@ -132,6 +134,7 @@ function vForm(){
     <div class="campo"><label>Comprobante de domicilio vigente (máx. 3 meses) *</label><input type="file" id="docComp" accept="image/*,application/pdf"><p class="ayuda" id="nComp">${S.docs.comprobante?"✅ "+esc(S.docs.comprobante.name):"Luz, agua, teléfono, predial…"}</p></div>`;
   else h+=`<pre class="condiciones">${esc(AD.CONDICIONES)}</pre>
     <div class="campo"><label class="consent"><input type="checkbox" id="acepto" ${S.r._acepto?"checked":""}> <span>Acepto que he leído y estoy de acuerdo con las condiciones y obligaciones anteriores, y que la información que proporcioné es verdadera.</span></label></div>
+    <div class="campo"><label class="consent"><input type="checkbox" id="consDatos" ${S.r._consiento_datos?"checked":""}> <span>Consiento expresamente que Sherlock Paws trate mis datos personales, incluidos los <b>sensibles</b> (alergias en mi hogar) y <b>patrimoniales</b> (recursos y tipo de vivienda), para evaluar mi solicitud, conforme al <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label></div>
     <div class="campo"><label for="firma">Escribe tu nombre completo como firma *</label><input id="firma" type="text" maxlength="120" value="${esc(S.r._firma||"")}"></div>
     <div class="campo oculto" aria-hidden="true"><input id="web" tabindex="-1" autocomplete="off"></div>`;
   h+=`<div class="acciones">${S.paso>0?`<button type="button" class="btn borde" data-atras>← Atrás</button>`:""}
@@ -154,7 +157,7 @@ function leerPaso(){
       else if(p.tipo==="multi"){ S.r[p.id]=[...document.querySelectorAll(`input[name="q_${p.id}"]:checked`)].map(x=>x.value); }
       else { const el=$("#q_"+p.id); if(el) S.r[p.id]= p.tipo==="numero" ? (el.value===""?null:Number(el.value)) : el.value.trim(); }
     }
-  } else if(paso.id==="condiciones"){ S.r._acepto=$("#acepto").checked; S.r._firma=$("#firma").value.trim(); }
+  } else if(paso.id==="condiciones"){ S.r._acepto=$("#acepto").checked; S.r._consiento_datos=$("#consDatos").checked; S.r._firma=$("#firma").value.trim(); }
   borrador(true);
 }
 function validarPaso(){
@@ -175,6 +178,7 @@ function validarPaso(){
     if(!S.docs.comprobante) return [null,"Sube tu comprobante de domicilio."];
   } else {
     if(!S.r._acepto) return [null,"Debes aceptar las condiciones para enviar la solicitud."];
+    if(!S.r._consiento_datos) return [null,"Para evaluar tu solicitud necesitamos tu consentimiento para tratar tus datos (marca la casilla)."];
     if(S.r._firma.length<5) return [null,"Escribe tu nombre completo como firma."];
   }
   return null;
@@ -220,6 +224,7 @@ async function enviar(){
     cargando(true,"Enviando solicitud…");
     const r=Object.assign({}, S.r); delete r._acepto;
     r._fecha_aceptacion=new Date().toISOString();
+    r._aviso_privacidad=(window.SP_AVISO&&window.SP_AVISO.actualizado)||"diciembre 2026";
     await Datos.enviar({ id, animal_id:S.sel?S.sel.id:null, nombre:S.r.nombre, telefono:String(S.r.telefono).replace(/\D/g,""), email:S.r.email||null,
       respuestas:r, ine_path:ine, comprobante_path:comp });
     Datos.avisar(id);
