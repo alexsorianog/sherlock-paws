@@ -726,6 +726,7 @@ function vistaForm(){
 function vistaGracias(){
   return `<div class="gracias"><img src="logo.jpg" alt=""><h2 style="color:var(--cafe)">¡Gracias! 🐾</h2>
     <p>Recibimos tu reporte. Un voluntario lo revisará y, si encontramos una coincidencia, te contactaremos.</p>
+    <div class="acciones" style="justify-content:center"><a class="btn" href="buscar.html">🔎 Buscar en el mapa</a><a class="btn" href="guia.html">📋 Qué hacer en las primeras 24 horas</a></div>
     <button class="btn primario" data-otro>Hacer otro reporte</button>
     <p class="ayuda" style="margin-top:16px">¿Te gustaría ayudar a más perritos y gatitos? <a href="ayudar.html">Súmate aquí</a> 🐾</p></div>`;
 }

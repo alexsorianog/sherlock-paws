@@ -331,3 +331,32 @@ body.pick #panel{display:none}
 .aviso-privacidad p,.aviso-privacidad li{line-height:1.5;color:#3b2a1a}
 .aviso-privacidad ul{padding-left:20px}
 .aviso.aviso-corto{font-size:13px;line-height:1.45}
+
+/* ---------- Páginas públicas: buscar, casa, apoya, guía ---------- */
+.pagina .hero{text-align:center;margin:6px 0 12px}
+.pagina .hero h1{color:var(--cafe);font-size:24px;margin:6px 0}
+.pagina .hero p{color:#4a3a2a;margin:0 auto;max-width:620px}
+.buscar-filtros{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.buscar-filtros .filtros{margin-bottom:6px}
+.fila-busq{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fila-busq select{border:1.5px solid var(--linea);border-radius:10px;padding:7px 9px;background:#fff;font-size:14px}
+#lblFoto{cursor:pointer}
+.mapa-buscar{height:340px;border-radius:14px;border:1px solid var(--linea);margin-bottom:4px}
+.res-lista{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.res-card{display:flex;gap:10px;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:8px;color:inherit;text-decoration:none;transition:box-shadow .2s}
+.res-card.resaltar{box-shadow:0 0 0 3px var(--cafe2)}
+.res-card img,.res-card .sinfoto{width:88px;height:88px;border-radius:10px;object-fit:cover;flex:none;background:#efe3cf;display:flex;align-items:center;justify-content:center;font-size:40px}
+.res-card .cuerpo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.res-card .badge{align-self:flex-start;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px}
+.res-card .parecido{color:#2e8b57}
+.cta-busq{margin-top:14px}
+.pub-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 8px}
+.contadores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.contadores div{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:12px 6px;text-align:center}
+.contadores b{display:block;font-size:30px;color:var(--cafe)}
+.contadores span{font-size:12.5px;color:var(--gris)}
+.lista-nec{padding-left:20px;margin:6px 0}
+.lista-nec li{margin:4px 0;line-height:1.45}
+.login-publico{margin-top:16px;padding-top:12px;border-top:1px solid var(--linea);text-align:center}
+.login-publico .acciones{justify-content:center;flex-wrap:wrap}
+.guia h2{margin-top:18px}

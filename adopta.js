@@ -85,7 +85,7 @@ function vCatalogo(){
       <div class="cuerpo"><h3>${esc(a.nombre)}</h3><div>${etiquetas(a)}</div>
       <p class="ayuda">${esc([a.edad, a.raza].filter(Boolean).join(" · "))}</p></div></article>`).join("")}</div>`;
   h+=`<div class="aviso" style="margin-top:18px">¿Quieres adoptar pero aún no eliges? <button class="btn chico" data-adoptar="">Llenar solicitud general</button></div>
-    <p class="ayuda" style="text-align:center;margin-top:14px"><a href="privacidad.html">Aviso de privacidad</a> · <a href="ayudar.html">¿Quieres ayudar?</a></p>`;
+    <p class="ayuda" style="text-align:center;margin-top:14px"><a href="casa.html">🏠 Ya están en casa</a> · <a href="apoya.html">🎁 Apoya</a> · <a href="ayudar.html">¿Quieres ayudar?</a> · <a href="privacidad.html">Aviso de privacidad</a></p>`;
   return h;
 }
 const sn={si:"Sí",no:"No",no_se:"No se sabe"};

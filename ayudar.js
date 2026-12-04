@@ -86,7 +86,7 @@ window.SP_ROLES_AYUDA = {
   function gracias(){
     box.innerHTML=`<div class="gracias"><img src="logo.jpg" alt=""><h2 style="color:var(--cafe)">¡Gracias por sumarte! 💛</h2>
       <p>Te escribiremos por WhatsApp muy pronto. Mientras tanto, puedes ayudar compartiendo:</p>
-      <div class="ver-pie" style="justify-content:center"><a class="btn" href="adopta.html">🏡 Perritos en adopción</a><a class="btn" href="reportar.html">📣 Reportar un perrito o gatito</a></div></div>`;
+      <div class="ver-pie" style="justify-content:center"><a class="btn" href="adopta.html">🏡 Perritos en adopción</a><a class="btn" href="buscar.html">🔎 Mapa de búsqueda</a><a class="btn" href="casa.html">🏠 Ya están en casa</a></div></div>`;
     window.scrollTo(0,0);
   }
   formulario();

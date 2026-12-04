@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Perdiste a tu mascota? Búscala aquí · Sherlock Paws</title>
+<meta name="description" content="Mapa de perritos y gatitos vistos y en resguardo en Querétaro. Busca por zona o con una foto de tu mascota.">
+<meta property="og:title" content="¿Perdiste a tu mascota? Búscala en el mapa 🐾">
+<meta property="og:description" content="Perritos y gatitos vistos y en resguardo en Querétaro. Busca por zona o con una foto.">
+<meta property="og:image" content="logo.jpg">
+<meta name="theme-color" content="#5b3a1e">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="estilos.css?v=18">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=18"></script>
+<script src="sitio-datos.js?v=18"></script>
+<script src="publico.js?v=18"></script>
+</head>
+<body class="pagina">
+<header>
+  <img src="logo.jpg" alt="Sherlock Paws">
+  <div class="titulo"><b>Sherlock Paws</b><small>Búsqueda de mascotas · Querétaro</small></div>
+</header>
+<main class="contenedor" id="contenido">
+  <section class="hero">
+    <h1>🔎 ¿Perdiste a tu perrito o gatito?</h1>
+    <p>Aquí están los que la gente ha <b>visto en la calle</b> y los que alguien <b>tiene a salvo</b> buscando a su familia. Toca el mapa donde se perdió o sube una foto para ver los más parecidos.</p>
+  </section>
+  <div class="buscar-filtros">
+    <div class="filtros" id="fEspecie"></div>
+    <div class="filtros" id="fTipo"></div>
+    <div class="fila-busq">
+      <select id="fTam"><option value="">Cualquier tamaño</option><option value="mini">Mini</option><option value="chico">Chico</option><option value="mediano">Mediano</option><option value="grande">Grande</option></select>
+      <button class="btn chico" id="btnUbic">📍 Usar mi ubicación</button>
+      <label class="btn chico primario" id="lblFoto">📸 Buscar con foto<input type="file" id="fFoto" accept="image/*" hidden></label>
+    </div>
+    <div id="estadoBusq" class="ayuda"></div>
+  </div>
+  <div id="mapaBuscar" class="mapa-buscar"></div>
+  <p class="ayuda">Toca el mapa donde se perdió tu mascota para ordenar por cercanía. Las ubicaciones son aproximadas.</p>
+  <div id="listaBusq"><p class="ayuda">Cargando…</p></div>
+  <div class="aviso cta-busq">
+    <b>¿No lo ves aquí?</b> Repórtalo como perdido: si alguien lo ve o lo encuentra, nuestros voluntarios te avisan.
+    <div class="acciones"><a class="btn primario" href="reportar.html">📣 Reportar a mi mascota</a><a class="btn" href="guia.html">📋 Qué hacer en las primeras 24 horas</a></div>
+  </div>
+  <div id="pie"></div>
+</main>
+<div id="toast"></div>
+<script src="buscar.js?v=18"></script>
+</body>
+</html>

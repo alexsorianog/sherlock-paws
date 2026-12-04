@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apoya a Sherlock Paws</title>
+<meta name="description" content="Croquetas, medicinas, transporte o tu tiempo: así puedes ayudar a los perritos y gatitos de Querétaro.">
+<meta property="og:title" content="🎁 Apoya a Sherlock Paws">
+<meta property="og:image" content="logo.jpg">
+<meta name="theme-color" content="#5b3a1e">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="estilos.css?v=18">
+<script src="aviso-datos.js?v=18"></script>
+<script src="sitio-datos.js?v=18"></script>
+<script src="publico.js?v=18"></script>
+</head>
+<body class="pagina">
+<header>
+  <img src="logo.jpg" alt="Sherlock Paws">
+  <div class="titulo"><b>Sherlock Paws</b><small>Apoya · Querétaro</small></div>
+</header>
+<main class="contenedor angosto" id="contenido"></main>
+<div id="toast"></div>
+<script>
+(function(){
+  var P = window.SP_Pub, D = window.SP_SITIO || {}, A = window.SP_AVISO || {}, esc = P.esc;
+  var wa = String(D.donar_whatsapp || "").replace(/\D/g, ""); if (wa.length === 10) wa = "52" + wa;
+  var msg = encodeURIComponent("¡Hola! Quiero apoyar a Sherlock Paws con un donativo 🐾");
+  var h = '<section class="hero"><h1>🎁 Apoya a Sherlock Paws</h1><p>Somos voluntarios que ayudan a que perritos y gatitos de Querétaro vuelvan a casa o encuentren una familia. Todo lo hacemos sin cobrar; tu apoyo se convierte directamente en alimento, medicinas y traslados.</p></section>';
+  if ((D.necesidades || []).length) h += '<div class="mant-caja"><h4>Lo que más necesitamos ahora</h4><ul class="lista-nec">' + D.necesidades.map(function(n){ return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>" +
+      (D.centro_acopio ? '<p class="ayuda">📦 Se reciben en: <b>' + esc(D.centro_acopio) + "</b></p>" : "") + "</div>";
+  h += '<div class="mant-caja"><h4>Cómo donar</h4><div class="acciones">';
+  if (D.donar_liga) h += '<a class="btn primario" href="' + esc(D.donar_liga) + '" target="_blank" rel="noopener">💳 Donar en línea</a>';
+  if (wa) h += '<a class="btn verde" href="https://wa.me/' + wa + "?text=" + msg + '" target="_blank" rel="noopener">WhatsApp para donativos en especie</a>';
+  else if (A.correo) h += '<a class="btn" href="mailto:' + esc(A.correo) + '?subject=Quiero%20donar">✉️ Escríbenos para donar</a>';
+  h += '</div><p class="ayuda">Publicamos en nuestras redes en qué se usa cada donativo.</p></div>';
+  h += '<div class="mant-caja"><h4>Otras formas de ayudar (sin gastar)</h4><ul class="lista-nec">' +
+       '<li>📤 <b>Comparte</b> los carteles de los perritos perdidos en tus redes y grupos.</li>' +
+       '<li>🙋 <a href="ayudar.html">Súmate</a>: búsquedas en tu colonia, hogar temporal, transporte o fotos para adopción.</li>' +
+       '<li>🏡 <a href="adopta.html">Adopta</a> o recomienda a alguien que quiera adoptar.</li>' +
+       '<li>📢 Cuéntale a tu veterinaria, tienda de mascotas o vecinos que existe <b>sherlockpaws.org</b>.</li></ul></div>';
+  h += P.nav("apoya.html");
+  document.getElementById("contenido").innerHTML = h;
+})();
+</script>
+</body>
+</html>

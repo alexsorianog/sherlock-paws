@@ -242,3 +242,28 @@ Con esto ya no hace falta revisar *Usage* ni exportar tablas a mano en Supabase.
 - **Borrado automático** de INE y comprobantes: 30 días después de que una solicitud se rechaza o cancela, y 6 meses después de aprobarla o de que deje de tener movimiento. Lo hace la app una vez al día, cuando entra un administrador. Se ve en 👥 Equipo → 🧹 Mantenimiento. Si se cambian los plazos, hay que cambiarlos también en `supabase_privacidad.sql` y en `privacidad.html`.
 
 ⚖️ El aviso es un borrador. Conviene que lo revise alguien con conocimiento legal.
+
+## PARTE 10 · Páginas públicas, canal de alertas y recordatorios
+
+**Páginas nuevas (todas sin teléfonos ni datos de contacto):**
+- `buscar.html`: mapa público para dueños. Filtros por especie, tipo y tamaño; ordenar por cercanía (tocando el mapa o con "Usar mi ubicación"); **buscar con una foto**, que se analiza solo en el celular de quien busca y no se guarda.
+- `casa.html`: "Ya están en casa", con reencuentros, adopciones y un contador de impacto.
+- `guia.html`: qué hacer en las primeras 24 horas cuando se pierde un perro o un gato.
+- `apoya.html`: donativos y otras formas de ayudar. Se configura en `sitio-datos.js`.
+- La pantalla de inicio de sesión ahora tiene accesos para el público.
+
+**Instalación:**
+1. Supabase → SQL Editor: corre `supabase_publico.sql` (3 ✅) y luego `supabase_recordatorios.sql` (1 fila "sp-recordatorios"). Si el segundo marca error de pg_cron o pg_net: Database → Extensions → activa **pg_cron** y **pg_net**, y vuelve a correrlo.
+2. Supabase → Edge Functions → sp-alertas → Code: pega el nuevo `index.ts` → Deploy.
+3. GitHub: sube los archivos del zip. **No reemplaces `aviso-datos.js`**: no viene en el zip porque tiene tus datos.
+4. Cloudflare → Purge Everything.
+
+**Canal público de Telegram (opcional):**
+1. Telegram → Nuevo canal → público, con un nombre de usuario (p. ej. `SherlockPawsQro`).
+2. Agrega al bot como **administrador** con permiso de publicar mensajes.
+3. Supabase → Edge Functions → Secrets → `SP_TELEGRAM_CANAL` = `@SherlockPawsQro`
+4. En GitHub, `sitio-datos.js` → `canal_telegram: "https://t.me/SherlockPawsQro"`
+
+Desde entonces, cada reporte aprobado se publica también en el canal, con su foto, zona y liga a la ficha (sin teléfonos).
+
+**Recordatorios:** todos los días a las 10:00 a.m., el grupo de voluntarios recibe la lista de reportes activos con 2 o más semanas sin cambios, incluido quién los subió. Cada reporte se recuerda a lo mucho una vez cada 14 días.

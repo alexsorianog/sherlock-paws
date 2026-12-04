@@ -29,8 +29,10 @@
 
   function pie(){
     return `<div class="ver-pie">
+      <a class="btn" href="buscar.html">🔎 Ver más en el mapa</a>
       <a class="btn" href="reportar.html">📣 Reportar un perrito o gatito</a>
       <a class="btn" href="adopta.html">🏡 Adoptar</a>
+      <a class="btn" href="casa.html">🏠 Ya en casa</a>
       <a class="btn" href="ayudar.html">🙋 Quiero ayudar</a></div>
       <p class="ayuda" style="text-align:center"><a href="privacidad.html">Aviso de privacidad</a></p>`;
   }
