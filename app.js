@@ -295,8 +295,8 @@ Object.assign(DemoStore, {
 });
 Object.assign(SupaStore, {
   async espacio(){ const { data, error } = await this.sb.rpc("sp_mant_espacio"); if(error) throw error; return data; },
-  async ultimoRespaldo(){ const { data, error } = await this.sb.from("sp_respaldos").select("created_at").order("created_at",{ascending:false}).limit(1); if(error) throw error; return data && data[0] ? data[0].created_at : null; },
-  async registrarRespaldo(filas){ const { error } = await this.sb.from("sp_respaldos").insert({filas}); if(error) throw error; },
+  async ultimoRespaldo(){ const { data, error } = await this.sb.rpc("sp_mant_ultimo_respaldo"); if(error) throw error; return data || null; },
+  async registrarRespaldo(filas){ const { data, error } = await this.sb.rpc("sp_mant_registrar_respaldo",{p_filas:filas}); if(error) throw error; return data; },
   async _todo(tabla){
     const out=[];
     for(let i=0;;i+=1000){
@@ -1512,8 +1512,11 @@ No incluye fotos ni documentos (INE, comprobantes): esos siguen en Supabase.
 Contiene datos personales: guárdalo en un lugar seguro.
 `});
     R.descargar(R.zip(archivos), `sherlock-paws-respaldo-${hoy}.zip`);
-    try{ await Store.registrarRespaldo(total); M.ultimo=new Date().toISOString(); }catch(e){ console.warn(e); }
-    toast(t._errores ? "Respaldo descargado, pero faltó alguna tabla (revisa LEEME.txt)" : `Respaldo descargado ✅ (${total} registros)`);
+    let anotado=true;
+    try{ M.ultimo = (await Store.registrarRespaldo(total)) || new Date().toISOString(); }
+    catch(e){ console.error(e); anotado=false;
+      toast("El archivo se descargó, pero no se pudo anotar el respaldo: "+(/function|schema cache/i.test(e.message||"")?"falta volver a correr supabase_mantenimiento.sql.":e.message)); }
+    if(anotado) toast(t._errores ? "Respaldo descargado, pero faltó alguna tabla (revisa LEEME.txt)" : `Respaldo descargado ✅ (${total} registros)`);
   }catch(err){ console.error(err); toast("No se pudo hacer el respaldo: "+err.message); }
   finally{ M.trabajando=false; render(); }
 }
