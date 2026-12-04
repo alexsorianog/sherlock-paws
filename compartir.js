@@ -88,9 +88,23 @@
     x.fillStyle="#1d1208";
     for(let i=0;i<n;i++) for(let j=0;j<n;j++) if(m[i][j]) x.fillRect(Math.floor(X+(j+q)*k), Math.floor(Y+(i+q)*k), Math.ceil(k), Math.ceil(k));
   }
+  // Dibuja la foto dentro del marco según el encuadre elegido:
+  // enc = {modo:"cubrir"|"completa", zoom:1..3, ox:0..1, oy:0..1}
+  function fotoEnMarco(x, foto, X, Y, W, H, enc){
+    enc=enc||{}; const iw=foto.width, ih=foto.height, cub=Math.max(W/iw, H/ih);
+    if(enc.modo==="completa"){
+      x.drawImage(foto, X+(W-iw*cub)/2, Y+(H-ih*cub)/2, iw*cub, ih*cub);      // fondo con la misma foto…
+      x.fillStyle="rgba(251,245,234,0.8)"; x.fillRect(X,Y,W,H);               // …aclarado
+      const k=Math.min(W/iw, H/ih), dw=iw*k, dh=ih*k;
+      x.drawImage(foto, X+(W-dw)/2, Y+(H-dh)/2, dw, dh);                     // y la foto completa encima
+      return;
+    }
+    const k=cub*(enc.zoom||1), dw=iw*k, dh=ih*k;
+    x.drawImage(foto, X+(W-dw)*(enc.ox??0.5), Y+(H-dh)*(enc.oy??0.35), dw, dh);
+  }
   const F = (p,t)=>`${p} ${t}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
-  async function dibujar(r, fotoUrl, url, conFoto){
+  async function dibujar(r, fotoUrl, url, conFoto, enc){
     const W=1080, H=1350, c=document.createElement("canvas"); c.width=W; c.height=H;
     const x=c.getContext("2d"), t=titulos(r), e=especie(r), M=56;
     const [foto, logo] = await Promise.all([conFoto?cargarImg(fotoUrl):null, cargarImg("logo.jpg")]);
@@ -105,11 +119,8 @@
     // Foto
     const fy=228, fh=600, fw=W-2*M;
     x.save(); redondo(x,M,fy,fw,fh,28); x.clip();
-    if(foto){
-      const k=Math.max(fw/foto.width, fh/foto.height), dw=foto.width*k, dh=foto.height*k;
-      // encuadre un poco hacia arriba (las caras suelen estar arriba)
-      x.drawImage(foto, M+(fw-dw)/2, fy+(fh-dh)*0.35, dw, dh);
-    } else {
+    if(foto){ fotoEnMarco(x, foto, M, fy, fw, fh, enc); }
+    else {
       x.fillStyle="#efe3cf"; x.fillRect(M,fy,fw,fh);
       x.fillStyle=CAFE; x.font=F(400,220); x.textAlign="center"; x.fillText(e==="gato"?"🐈":"🐕", W/2, fy+fh/2+70);
       x.font=F(700,34); x.fillStyle=GRIS; x.fillText("Sin foto", W/2, fy+fh-40);
@@ -170,7 +181,7 @@
     L.push(`\n#AdoptaNoCompres #SherlockPaws #Adopción${ciudad().normalize("NFD").replace(/[^A-Za-z]/g,"")}`);
     return L.join("\n");
   }
-  async function dibujarAdop(a, fotoUrl, url, conFoto){
+  async function dibujarAdop(a, fotoUrl, url, conFoto, enc){
     const W=1080, H=1350, c=document.createElement("canvas"); c.width=W; c.height=H;
     const x=c.getContext("2d"), M=56, e=a.especie==="gato"?"gato":"perro";
     const [foto, logo] = await Promise.all([conFoto?cargarImg(fotoUrl):null, cargarImg("logo.jpg")]);
@@ -181,7 +192,7 @@
     x.font=F(700,34); x.globalAlpha=.92; x.fillText(`BUSCO FAMILIA · ${ciudad().toUpperCase()}`, W/2, 172); x.globalAlpha=1;
     const fy=228, fh=600, fw=W-2*M;
     x.save(); redondo(x,M,fy,fw,fh,28); x.clip();
-    if(foto){ const k=Math.max(fw/foto.width, fh/foto.height), dw=foto.width*k, dh=foto.height*k; x.drawImage(foto, M+(fw-dw)/2, fy+(fh-dh)*0.35, dw, dh); }
+    if(foto){ fotoEnMarco(x, foto, M, fy, fw, fh, enc); }
     else { x.fillStyle="#efe3cf"; x.fillRect(M,fy,fw,fh); x.fillStyle=CAFE; x.font=F(400,220); x.textAlign="center"; x.fillText(e==="gato"?"🐈":"🐕", W/2, fy+fh/2+70); }
     x.restore(); x.lineWidth=8; x.strokeStyle=NARANJA; redondo(x,M,fy,fw,fh,28); x.stroke();
     let y=fy+fh+74; x.textAlign="left"; x.fillStyle=CAFE;
@@ -203,14 +214,14 @@
     x.font=F(600,24); x.fillStyle=GRIS; x.textAlign="right"; x.fillText(new URL(url).host.replace(/^www\./,"")+" · ¡Comparte! 🐾", W-M, by-4);
     return await new Promise((res,rej)=>{ try{ c.toBlob(b=>b?res(b):rej(new Error("sin imagen")),"image/jpeg",0.9); }catch(err){ rej(err); } });
   }
-  async function cartelAdop(a, fotoUrl, url){
-    try{ return await dibujarAdop(a, fotoUrl, url, true); }
+  async function cartelAdop(a, fotoUrl, url, enc){
+    try{ return await dibujarAdop(a, fotoUrl, url, true, enc); }
     catch(e){ console.warn("Cartel sin foto:", e); return await dibujarAdop(a, fotoUrl, url, false); }
   }
 
   // Si la foto no deja exportar (permisos del servidor), se hace sin foto
-  async function cartel(r, fotoUrl, url){
-    try{ return await dibujar(r, fotoUrl, url, true); }
+  async function cartel(r, fotoUrl, url, enc){
+    try{ return await dibujar(r, fotoUrl, url, true, enc); }
     catch(e){ console.warn("Cartel sin foto:", e); return await dibujar(r, fotoUrl, url, false); }
   }
 
@@ -224,12 +235,12 @@
 
   async function abrir(r, fotoUrl){
     const url=liga(r.id);
-    return ventana({url, txt:texto(r,url), nombre:r.nombre_perro||r.tipo||"reporte", generar:()=>cartel(r, fotoUrl, url),
+    return ventana({url, txt:texto(r,url), nombre:r.nombre_perro||r.tipo||"reporte", fotoUrl, generar:(enc)=>cartel(r, fotoUrl, url, enc),
       ayuda:"Comparte la imagen en Facebook, Instagram o tu estado de WhatsApp y pega el texto en la descripción. El QR lleva a la ficha con mapa."});
   }
   async function abrirAdopcion(a, fotoUrl){
     const url=ligaAdop(a.id);
-    return ventana({url, txt:textoAdop(a,url), nombre:"adoptame-"+(a.nombre||"peludito"), generar:()=>cartelAdop(a, fotoUrl, url),
+    return ventana({url, txt:textoAdop(a,url), nombre:"adoptame-"+(a.nombre||"peludito"), fotoUrl, generar:(enc)=>cartelAdop(a, fotoUrl, url, enc),
       ayuda:"Comparte la imagen en Facebook, Instagram o tu estado de WhatsApp y pega el texto en la descripción. El QR lleva a su ficha para llenar la solicitud."});
   }
   async function ventana(o){
@@ -237,7 +248,9 @@
     const d=document.createElement("div"); d.className="modal"; d.id="modalCompartir";
     d.innerHTML=`<div class="modal-caja compartir"><h3>📤 Compartir</h3>
       <div class="cartel-prev"><p class="ayuda">Creando el cartel…</p></div>
+      <div class="editor-foto" style="display:none"></div>
       <div class="acciones" id="accCompartir" style="display:none">
+        <button class="btn" data-c="ajustar" style="display:none">✂️ Ajustar foto</button>
         <button class="btn primario" data-c="share">📤 Compartir imagen</button>
         <button class="btn" data-c="bajar">⬇️ Descargar imagen</button>
         <button class="btn" data-c="texto">📋 Copiar texto</button>
@@ -246,28 +259,81 @@
       <p class="ayuda">${o.ayuda}</p>
       <div class="acciones"><button class="btn borde chico" data-c="cerrar">Cerrar</button></div></div>`;
     document.body.appendChild(d);
+    const prev=d.querySelector(".cartel-prev"), ed=d.querySelector(".editor-foto"), acc=d.querySelector("#accCompartir");
     const cerrar=()=>{ if(d._url) URL.revokeObjectURL(d._url); d.remove(); };
     d.addEventListener("click", ev=>{ if(ev.target===d) cerrar(); });
-    let blob=null, archivo=null;
-    const nombreArch=`sherlock-paws-${String(o.nombre).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-")}.jpg`;
     d.querySelector("[data-c=cerrar]").onclick=cerrar;
-    try{
-      blob=await o.generar();
-      archivo=new File([blob], nombreArch, {type:"image/jpeg"});
-      d._url=URL.createObjectURL(blob);
-      d.querySelector(".cartel-prev").innerHTML=`<img src="${d._url}" alt="Cartel para compartir">`;
-      const acc=d.querySelector("#accCompartir"); acc.style.display="";
-      const puede = !!(navigator.canShare && navigator.canShare({files:[archivo]}));
-      if(!puede) acc.querySelector("[data-c=share]").style.display="none";
-    }catch(err){ d.querySelector(".cartel-prev").innerHTML=`<p class="ayuda">No se pudo crear la imagen (${String(err.message||err)}). Puedes copiar el texto.</p>`; d.querySelector("#accCompartir").style.display=""; d.querySelector("[data-c=share]").style.display="none"; d.querySelector("[data-c=bajar]").style.display="none"; }
-    d.querySelector("[data-c=share]").onclick=async()=>{
+    let archivo=null;
+    const nombreArch=`sherlock-paws-${String(o.nombre).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-")}.jpg`;
+
+    // Encuadre inicial: si la foto es vertical, se muestra completa para que no salga cortada
+    const foto = o.fotoUrl ? await cargarImg(o.fotoUrl) : null;
+    let enc = {modo:"cubrir", zoom:1, ox:0.5, oy:0.35};
+    if(foto && foto.height > foto.width*1.15) enc.modo="completa";
+
+    async function hacer(){
+      try{
+        const blob=await o.generar(enc);
+        archivo=new File([blob], nombreArch, {type:"image/jpeg"});
+        if(d._url) URL.revokeObjectURL(d._url);
+        d._url=URL.createObjectURL(blob);
+        prev.innerHTML=`<img src="${d._url}" alt="Cartel para compartir">`;
+        acc.style.display="";
+        acc.querySelector("[data-c=ajustar]").style.display = foto ? "" : "none";
+        const puede = !!(navigator.canShare && navigator.canShare({files:[archivo]}));
+        acc.querySelector("[data-c=share]").style.display = puede ? "" : "none";
+        acc.querySelector("[data-c=bajar]").style.display = "";
+      }catch(err){ prev.innerHTML=`<p class="ayuda">No se pudo crear la imagen (${String(err.message||err)}). Puedes copiar el texto.</p>`; acc.style.display=""; acc.querySelector("[data-c=share]").style.display="none"; acc.querySelector("[data-c=bajar]").style.display="none"; }
+    }
+
+    function editor(){
+      const tmp=Object.assign({}, enc);
+      prev.style.display="none"; acc.style.display="none"; ed.style.display="";
+      ed.innerHTML=`<p class="ayuda"><b>Acomoda la foto:</b> arrástrala con el dedo y usa el zoom, o muéstrala completa sin recortar.</p>
+        <div class="marco-foto"><canvas width="490" height="300"></canvas></div>
+        <div class="seg"><button type="button" data-m="cubrir">🔍 Llenar el espacio</button><button type="button" data-m="completa">🖼️ Foto completa</button></div>
+        <label class="zoom">Zoom <input type="range" min="1" max="3" step="0.01"></label>
+        <div class="acciones"><button class="btn primario" data-e="listo">✅ Listo</button><button class="btn borde chico" data-e="reset">Restablecer</button></div>`;
+      const cv=ed.querySelector("canvas"), cx=cv.getContext("2d"), rng=ed.querySelector("input[type=range]");
+      const dib=()=>{
+        cx.fillStyle="#efe3cf"; cx.fillRect(0,0,cv.width,cv.height);
+        fotoEnMarco(cx, foto, 0, 0, cv.width, cv.height, tmp);
+        ed.querySelectorAll("[data-m]").forEach(b=>{ const on=b.dataset.m===tmp.modo; b.classList.toggle("on",on); b.classList.toggle("esp",on); });
+        rng.value=tmp.zoom; rng.disabled=tmp.modo==="completa";
+        cv.style.cursor = tmp.modo==="cubrir" ? "grab" : "default";
+      };
+      dib();
+      ed.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ tmp.modo=b.dataset.m; dib(); });
+      rng.oninput=()=>{ tmp.zoom=+rng.value; dib(); };
+      let arr=null;
+      cv.onpointerdown=e=>{ if(tmp.modo!=="cubrir") return; arr={x:e.clientX, y:e.clientY, ox:tmp.ox, oy:tmp.oy}; try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
+      cv.onpointermove=e=>{
+        if(!arr) return;
+        const r=cv.getBoundingClientRect(), f=cv.width/r.width;
+        const k=Math.max(cv.width/foto.width, cv.height/foto.height)*tmp.zoom;
+        const sx=foto.width*k-cv.width, sy=foto.height*k-cv.height;
+        if(sx>0) tmp.ox=Math.min(1, Math.max(0, arr.ox-(e.clientX-arr.x)*f/sx));
+        if(sy>0) tmp.oy=Math.min(1, Math.max(0, arr.oy-(e.clientY-arr.y)*f/sy));
+        dib();
+      };
+      cv.onpointerup=cv.onpointercancel=()=>{ arr=null; };
+      ed.querySelector("[data-e=reset]").onclick=()=>{ Object.assign(tmp, {modo:"cubrir", zoom:1, ox:0.5, oy:0.35}); dib(); };
+      ed.querySelector("[data-e=listo]").onclick=async()=>{
+        enc=tmp; ed.style.display="none"; prev.style.display=""; prev.innerHTML=`<p class="ayuda">Creando el cartel…</p>`;
+        await hacer();
+      };
+    }
+
+    await hacer();
+    acc.querySelector("[data-c=ajustar]").onclick=()=>editor();
+    acc.querySelector("[data-c=share]").onclick=async()=>{
       copiarTxt(txt);
       try{ await navigator.share({files:[archivo], text:txt, title:"Sherlock Paws"}); }
       catch(e){ if(e && e.name!=="AbortError") aviso("No se pudo compartir; descarga la imagen."); }
     };
-    d.querySelector("[data-c=bajar]").onclick=()=>{ const a=document.createElement("a"); a.href=d._url; a.download=nombreArch; document.body.appendChild(a); a.click(); a.remove(); };
-    d.querySelector("[data-c=texto]").onclick=async()=>aviso(await copiarTxt(txt)?"Texto copiado: pégalo en tu publicación":"No se pudo copiar");
-    d.querySelector("[data-c=liga]").onclick=async()=>aviso(await copiarTxt(url)?"Liga copiada":"No se pudo copiar");
+    acc.querySelector("[data-c=bajar]").onclick=()=>{ const a=document.createElement("a"); a.href=d._url; a.download=nombreArch; document.body.appendChild(a); a.click(); a.remove(); };
+    acc.querySelector("[data-c=texto]").onclick=async()=>aviso(await copiarTxt(txt)?"Texto copiado: pégalo en tu publicación":"No se pudo copiar");
+    acc.querySelector("[data-c=liga]").onclick=async()=>aviso(await copiarTxt(url)?"Liga copiada":"No se pudo copiar");
   }
 
   window.SP_Compartir = { liga, texto, cartel, abrir, telBonito, abrirAdopcion, textoAdop, cartelAdop, ligaAdop };

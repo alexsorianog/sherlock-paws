@@ -284,3 +284,5 @@ Desde entonces, cada reporte aprobado se publica también en el canal, con su fo
 **🏡 Cartel ADÓPTAME:** en la app (Adopción → abrir un animal → 📤 Compartir cartel ADÓPTAME) y en la página pública de cada animal. Imagen lista para redes con foto, datos, salud, convivencia y un QR a su solicitud.
 
 **🔑 Liga privada del dueño:** quien reporta desde el formulario público recibe una liga `mi-reporte.html#…` para marcar que ya apareció (pasa a "Ya están en casa"), cerrar el reporte, quitar o mostrar su teléfono, actualizar sus datos o borrarlo. La base de datos solo guarda una huella cifrada de la clave, así que ni los voluntarios pueden usarla. `mi-reporte.html` sin liga muestra los reportes enviados desde ese celular.
+
+**✂️ Ajustar la foto del cartel** (reportes y ADÓPTAME): en la ventana de compartir, el botón **✂️ Ajustar foto** permite arrastrar la foto, hacer zoom o mostrarla **completa** sin recortar. Las fotos verticales arrancan en "completa" para que no salgan cortadas.

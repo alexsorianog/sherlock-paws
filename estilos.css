@@ -376,3 +376,11 @@ h4.anio,p.anio{margin:14px 0 6px;color:var(--cafe);font-weight:800}
 .aliado .cuerpo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .aliado .ofrece{font-size:13.5px;color:#3b2a1a}
 .aliado .acciones{margin-top:6px}
+
+/* ---------- Editor de encuadre del cartel ---------- */
+.marco-foto{border-radius:12px;overflow:hidden;border:3px solid var(--cafe2);background:#efe3cf;margin:8px 0}
+.marco-foto canvas{display:block;width:100%;height:auto;touch-action:none}
+.editor-foto .seg{display:flex;gap:6px;margin:6px 0}
+.editor-foto .seg button{flex:1}
+.editor-foto .zoom{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.editor-foto .zoom input{flex:1}
