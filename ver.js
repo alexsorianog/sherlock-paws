@@ -52,7 +52,7 @@
     const datos=[["Tamaño",TAMS[e][r.tamano]],["Raza",r.raza],["Color",r.color],["Sexo",{macho:"Macho",hembra:"Hembra"}[r.sexo]],["Señas",r.senas],["Zona",r.zona],["Fecha",r.fecha_evento?fecha(r.fecha_evento):""]].filter(x=>x[1]);
     let h=`<article class="ver-ficha">
       <div class="ver-banda" style="background:${col}">${esc(banda)}</div>
-      ${u?`<img class="ver-foto" src="${esc(u)}" alt="Foto">`:`<div class="ver-foto vacia">${e==="gato"?"🐈":"🐕"}</div>`}
+      ${u?SP_marco(u, "Foto", "grande plano"):`<div class="ver-foto vacia">${e==="gato"?"🐈":"🐕"}</div>`}
       <div class="ver-cuerpo"><h1>${esc(titulo)}</h1>
       <dl class="datos">${datos.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
     if(casa) h+=`<div class="aviso" style="background:#e5f4ec;border-color:#a9d9bd;color:#1f6b40">¡Gracias a todos los que compartieron! Cada vez que compartes, ayudas a que otro vuelva a casa. 💛</div>`;

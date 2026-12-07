@@ -645,7 +645,7 @@ function vistaDetalle(){
     ? `<div class="revision"><b>⏳ En revisión.</b> Otro voluntario o un administrador lo aprobará pronto. Mientras tanto puedes editarlo si algo cambió.</div>`
     : `<div class="revision"><b>${r.created_by?"Reporte de un voluntario en periodo de prueba":"Reporte del público"}, pendiente de revisión.</b> Revisa los datos (puedes editarlos) y apruébalo para que aparezca en el mapa.
       <div class="acciones"><button class="btn chico verde" data-aprobar>✅ Aprobar</button><button class="btn chico rojo" data-rechazar>Rechazar y borrar</button></div></div>`;
-  h+= u ? `<img class="fotoGrande" src="${esc(u)}" alt="Foto">` : "";
+  h+= u ? SP_marco(u, "Foto", "grande chica") : "";
   h+=`<div>${badges(r)}</div><h2 style="margin-top:8px">${esc(titulo)}</h2>
     <dl class="datos">
       <dt>Fecha</dt><dd>${fmtFecha(r.fecha_evento)} (${haceTexto(r.fecha_evento)})</dd>

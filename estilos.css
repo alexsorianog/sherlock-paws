@@ -384,3 +384,15 @@ h4.anio,p.anio{margin:14px 0 6px;color:var(--cafe);font-weight:800}
 .editor-foto .seg button{flex:1}
 .editor-foto .zoom{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0}
 .editor-foto .zoom input{flex:1}
+
+/* Fotos completas, sin recortar: la foto entera encima de un fondo difuminado de ella misma */
+.marco-img{position:relative;overflow:hidden;background:#f1e8da;display:flex;align-items:center;justify-content:center}
+.marco-img::before{content:"";position:absolute;inset:-30px;background:var(--f) center/cover no-repeat;filter:blur(22px) saturate(1.15);opacity:.65}
+.marco-img img{position:relative;display:block;object-fit:contain;border-radius:0}
+.card-adop .marco-img{height:250px}
+.card-adop .marco-img img{width:100%;height:100%;object-fit:contain;background:none}
+.marco-img.grande{border-radius:12px;margin-bottom:10px}
+.marco-img.grande img{width:100%;height:auto;max-height:72vh;object-fit:contain}
+.marco-img.grande.chica img{max-height:55vh}
+.marco-img.plano{border-radius:0;margin-bottom:0}
+.tarjeta .foto,.res-card img,.match .lado img,.fotos-adop img{object-position:center 30%}

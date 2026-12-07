@@ -286,3 +286,6 @@ Desde entonces, cada reporte aprobado se publica también en el canal, con su fo
 **🔑 Liga privada del dueño:** quien reporta desde el formulario público recibe una liga `mi-reporte.html#…` para marcar que ya apareció (pasa a "Ya están en casa"), cerrar el reporte, quitar o mostrar su teléfono, actualizar sus datos o borrarlo. La base de datos solo guarda una huella cifrada de la clave, así que ni los voluntarios pueden usarla. `mi-reporte.html` sin liga muestra los reportes enviados desde ese celular.
 
 **✂️ Ajustar la foto del cartel** (reportes y ADÓPTAME): en la ventana de compartir, el botón **✂️ Ajustar foto** permite arrastrar la foto, hacer zoom o mostrarla **completa** sin recortar. Las fotos verticales arrancan en "completa" para que no salgan cortadas.
+
+### Fotos completas (v21)
+En el catálogo de adopción, la ficha de cada animal, "Ya están en casa", la ficha pública (ver.html), la liga privada del dueño y el detalle de reportes en la app, las fotos ya **no se recortan**: se muestran completas sobre un fondo difuminado de la misma foto (archivo `marco.js`). Las miniaturas pequeñas siguen recortadas en cuadrito, pero centradas un poco hacia arriba para que se vea la cara.

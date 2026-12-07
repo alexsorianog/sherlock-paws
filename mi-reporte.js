@@ -53,7 +53,7 @@
     const txtReunido = r.tipo==="perdido" ? "🏠 ¡Ya apareció! Está en casa" : "🏠 Ya está con su familia";
     let h=`<div class="aviso">🔒 Esta es tu página privada. Solo tú la puedes ver mientras no compartas la liga.</div>
       <article class="ver-ficha">
-        ${u?`<img class="ver-foto" src="${esc(u)}" alt="">`:`<div class="ver-foto vacia">${e==="gato"?"🐈":"🐕"}</div>`}
+        ${u?SP_marco(u, "", "grande plano"):`<div class="ver-foto vacia">${e==="gato"?"🐈":"🐕"}</div>`}
         <div class="ver-cuerpo"><h1>${esc(titulo)}</h1>
           <p>${TIPO[r.tipo]||r.tipo} · <b>${ESTADO[r.estado]||r.estado}</b>${r.zona?` · 📍 ${esc(r.zona)}`:""}</p>
           ${r.estado==="activo"?`<p><a href="ver.html#${esc(r.id)}" target="_blank" rel="noopener">Ver la ficha pública</a></p>`:""}

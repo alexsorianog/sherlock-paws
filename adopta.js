@@ -81,7 +81,7 @@ function vCatalogo(){
     <div class="filtros">${[["todos","Todos"],["perro","🐕 Perros"],["gato","🐈 Gatos"]].map(([k,t])=>`<button class="chip ${S.f.especie===k?"on":""}" data-esp="${k}">${t}</button>`).join("")}</div></section>`;
   if(!lista.length) h+=`<div class="vacio"><img src="logo.jpg" alt=""><p>${S.animales.length?"No hay animalitos con este filtro.":"Por ahora no hay animalitos publicados. ¡Vuelve pronto!"}</p></div>`;
   else h+=`<div class="rejilla">${lista.map(a=>`<article class="card-adop" data-id="${esc(a.id)}">
-      ${a.fotos&&a.fotos[0]?`<img src="${esc(Datos.urlFoto(a.fotos[0]))}" alt="${esc(a.nombre)}" loading="lazy">`:`<div class="sinfoto">${a.especie==="gato"?"🐈":"🐕"}</div>`}
+      ${a.fotos&&a.fotos[0]?SP_marco(Datos.urlFoto(a.fotos[0]), a.nombre, "", true):`<div class="sinfoto">${a.especie==="gato"?"🐈":"🐕"}</div>`}
       <div class="cuerpo"><h3>${esc(a.nombre)}</h3><div>${etiquetas(a)}</div>
       <p class="ayuda">${esc([a.edad, a.raza].filter(Boolean).join(" · "))}</p></div></article>`).join("")}</div>`;
   h+=`<div class="aviso" style="margin-top:18px">¿Quieres adoptar pero aún no eliges? <button class="btn chico" data-adoptar="">Llenar solicitud general</button></div>
@@ -94,7 +94,7 @@ function vDetalle(){
   const fotos=(a.fotos||[]).map(p=>Datos.urlFoto(p));
   return `<button class="volver" data-volver>← Ver todos</button>
     <div class="det-adop">
-      <div class="galeria">${fotos.length?fotos.map(u=>`<img src="${esc(u)}" alt="${esc(a.nombre)}">`).join(""):`<div class="sinfoto grande">${a.especie==="gato"?"🐈":"🐕"}</div>`}</div>
+      <div class="galeria">${fotos.length?fotos.map(u=>SP_marco(u, a.nombre, "grande")).join(""):`<div class="sinfoto grande">${a.especie==="gato"?"🐈":"🐕"}</div>`}</div>
       <div>
         <h1>${esc(a.nombre)}</h1><div>${etiquetas(a)}</div>
         <dl class="datos">

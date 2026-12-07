@@ -34,11 +34,11 @@
       const e=x.especie==="gato"?"gato":"perro";
       if(pestana==="reencuentros"){
         const u=P.urlFoto(x.foto_path), titulo=x.nombre_perro || [x.raza, e==="gato"?"Gatito":"Perrito"].filter(Boolean)[0];
-        return `<a class="card-adop" href="ver.html#${esc(x.id)}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
+        return `<a class="card-adop" href="ver.html#${esc(x.id)}">${u?SP_marco(u, "", "", true):`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
           <div class="cuerpo"><h3>${esc(titulo)}</h3><p class="ayuda">${x.tipo==="perdido"?"Volvió a casa":"Encontró a su familia"}${x.zona?` · ${esc(x.zona)}`:""}</p><p class="ayuda">${esc(mes(x.fecha))}</p></div></a>`;
       }
       const u=P.urlFoto(x.foto);
-      return `<div class="card-adop">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
+      return `<div class="card-adop">${u?SP_marco(u, "", "", true):`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
         <div class="cuerpo"><h3>${esc(x.nombre)}</h3><p class="ayuda">Adoptado · ${esc(mes(x.fecha))}</p></div></div>`;
     }).join("")}</div>`;
     h+=`<div class="aviso cta-busq"><b>¿Quieres que haya más historias así?</b> Comparte esta página, adopta o súmate como voluntario.
