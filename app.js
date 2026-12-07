@@ -189,6 +189,7 @@ const DemoStore = {
   async subirFoto(blob){ return await blobADataURL(blob); },
   async borrarFoto(){},
   urlFoto(path){ return path || ""; },
+  urlMini(path){ return path || ""; },
   async listarDescartes(){ return this._leer(this._kd); },
   async descartar(p,v){ const d=this._leer(this._kd); d.push({perdido_id:p,visto_id:v}); this._guardar(this._kd,d); },
   async esAdmin(){ try{ return localStorage.getItem("sp_demo_prueba")!=="1"; }catch(e){ return true; } },
@@ -213,7 +214,11 @@ const SupaStore = {
   },
   async entrar(email,pass){ const { data, error } = await this.sb.auth.signInWithPassword({email, password:pass}); if(error) throw error; this.user=data.user; return data.user; },
   async salir(){ await this.sb.auth.signOut(); this.user=null; },
-  async listar(){ const { data, error } = await this.sb.from("sp_reportes").select("*").order("fecha_evento",{ascending:false}).limit(5000); if(error) throw error; return data; },
+  async listar(desde){
+    let q=this.sb.from("sp_reportes").select("*");
+    if(desde) q=q.gte("updated_at",desde);   // solo lo que cambió (ahorra datos)
+    const { data, error } = await q.order("fecha_evento",{ascending:false}).limit(5000); if(error) throw error; return data;
+  },
   async crear(r){ const { data, error } = await this.sb.from("sp_reportes").insert(r).select().single(); if(error) throw error; return data; },
   async crearPublico(r){
     const id=uuid();
@@ -225,13 +230,21 @@ const SupaStore = {
     const { error, count } = await this.sb.from("sp_reportes").delete({count:"exact"}).eq("id",id);
     if(error) throw error; if(count===0) throw new Error("Solo quien lo creó o un administrador puede borrarlo.");
   },
-  async subirFoto(blob){
+  async subirFoto(blob, mini){
     const carpeta = PUBLICO ? "publico" : this.user.id;
     const path=`${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
-    const { error } = await this.sb.storage.from("sp-fotos").upload(path,blob,{contentType:"image/jpeg",upsert:false});
-    if(error) throw error; return path;
+    const { error } = await this.sb.storage.from("sp-fotos").upload(path,blob,{contentType:"image/jpeg",upsert:false,cacheControl:"31536000"});
+    if(error) throw error;
+    if(mini){ try{ await this.subirMini(path, mini); }catch(e){ console.warn("Sin miniatura:",e); } }
+    return path;
   },
-  async borrarFoto(path){ if(path && !/^(https?:|data:)/.test(path)) await this.sb.storage.from("sp-fotos").remove([path]); },
+  // Miniatura chica (~10 KB) para listas: se guarda en t/<ruta de la foto>
+  async subirMini(path, mini){
+    const { error } = await this.sb.storage.from("sp-fotos").upload("t/"+path, mini, {contentType:"image/jpeg",upsert:false,cacheControl:"31536000"});
+    if(error && !/exists|Duplicate/i.test(error.message||"")) throw error;
+  },
+  urlMini(path){ if(!path) return ""; if(/^(https?:|data:)/.test(path)) return path; return this.sb.storage.from("sp-fotos").getPublicUrl("t/"+path).data.publicUrl; },
+  async borrarFoto(path){ if(path && !/^(https?:|data:)/.test(path)) await this.sb.storage.from("sp-fotos").remove([path, "t/"+path]); },
   urlFoto(path){ if(!path) return ""; if(/^(https?:|data:)/.test(path)) return path; return this.sb.storage.from("sp-fotos").getPublicUrl(path).data.publicUrl; },
   async listarDescartes(){ const { data, error } = await this.sb.from("sp_descartes").select("perdido_id,visto_id"); if(error) throw error; return data; },
   async descartar(p,v){ const { error } = await this.sb.from("sp_descartes").insert({perdido_id:p, visto_id:v}); if(error && error.code!=="23505") throw error; },
@@ -240,7 +253,7 @@ const SupaStore = {
   suscribir(cb, estado){
     try{
       this.sb.channel("sp-reportes")
-        .on("postgres_changes",{event:"*",schema:"public",table:"sp_reportes"},cb)
+        .on("postgres_changes",{event:"*",schema:"public",table:"sp_reportes"},p=>cb(p))
         .subscribe(st=>estado && estado(st==="SUBSCRIBED"));
     }catch(e){ console.warn("Sin tiempo real:",e); }
   },
@@ -558,9 +571,13 @@ function render(){
   v.innerHTML = ({lista:()=>vistaLista(filtrados()), matches:vistaMatches, revisar:vistaRevisar, detalle:vistaDetalle, form:vistaForm, gracias:vistaGracias, adopcion:vistaAdopcion, adop_form:vistaAnimalForm, solicitud:vistaSolicitud, equipo:vistaEquipo})[S.vista]();
   enlazar();
 }
+// Imagen chica: usa la miniatura; si una foto vieja aún no la tiene, cae a la foto completa
+function imgMini(path, clase){
+  const u=Store.urlFoto(path), m=Store.urlMini(path);
+  return `<img${clase?` class="${clase}"`:""} src="${esc(m)}" data-full="${esc(u)}" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full}" alt="" loading="lazy">`;
+}
 function fotoMini(r){
-  const u=Store.urlFoto(r.foto_path);
-  return u ? `<img class="foto" src="${esc(u)}" alt="" loading="lazy">` : `<div class="foto">${emoji(r)}</div>`;
+  return r.foto_path ? imgMini(r.foto_path,"foto") : `<div class="foto">${emoji(r)}</div>`;
 }
 function badges(r){
   const t = r.estado==="pendiente" ? `<span class="badge b-pendiente">Por revisar</span>` :
@@ -598,9 +615,8 @@ function vistaLista(lista){
   return h+lista.slice().sort((a,b)=>(b.fecha_evento||"").localeCompare(a.fecha_evento||"")||(b.created_at||"").localeCompare(a.created_at||"")).map(tarjeta).join("");
 }
 function ladoMatch(r){
-  const u=Store.urlFoto(r.foto_path);
   return `<div class="lado" data-id="${esc(r.id)}">
-    ${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="sinfoto">${emoji(r)}</div>`}
+    ${r.foto_path?imgMini(r.foto_path):`<div class="sinfoto">${emoji(r)}</div>`}
     <div style="margin-top:5px">${badges(r)}</div>
     <div class="t2">${esc([r.nombre_perro,r.raza,r.color].filter(Boolean).join(" · ")||"Sin descripción")}</div>
     <div class="t2">📍 ${esc(r.zona||"")} · ${fmtFecha(r.fecha_evento)}</div></div>`;
@@ -1090,7 +1106,7 @@ async function guardar(){
     if(F.fotoArchivo && F.fotoArchivo===F.capturaArchivo) F.fotoArchivo=null;   // la captura completa nunca se publica
     if(F.fotoArchivo){
       const blob=await comprimir(F.fotoArchivo, MODO_DEMO?800:1280, MODO_DEMO?0.7:0.75);
-      foto_path=await Store.subirFoto(blob);
+      foto_path=await Store.subirFoto(blob, MODO_DEMO?null:await comprimir(blob, 240, 0.7));
       if(!PUBLICO){
         cargando(true,"Analizando foto con IA… (la primera vez tarda un poco)");
         const url=URL.createObjectURL(blob);
@@ -1249,7 +1265,7 @@ function vistaAdopcion(){
   return h+A.animales.slice().sort((a,b)=>orden[a.estado]-orden[b.estado]).map(a=>{
     const ns=A.solicitudes.filter(x=>x.animal_id===a.id && !["rechazada","cancelada"].includes(x.estado)).length;
     return `<div class="tarjeta" data-animal="${esc(a.id)}">
-      ${a.fotos&&a.fotos[0]?`<img class="foto" src="${esc(fotoAdop(a.fotos[0]))}" alt="" loading="lazy">`:`<div class="foto">${a.especie==="gato"?"🐈":"🐕"}</div>`}
+      ${a.fotos&&a.fotos[0]?imgMini(a.fotos[0],"foto"):`<div class="foto">${a.especie==="gato"?"🐈":"🐕"}</div>`}
       <div class="info"><div class="t1">${esc(a.nombre)} ${badgeEstadoAd(a)}</div>
       <div class="t2">${a.especie==="gato"?"Gato":"Perro"} · ${esc(TAM.perro[a.tamano]?.label||"")}${a.edad?" · "+esc(a.edad):""}</div>
       ${A.puedeRevisar&&ns?`<div class="t2">📨 ${ns} solicitud${ns>1?"es":""}</div>`:""}</div></div>`; }).join("");
@@ -1354,7 +1370,7 @@ async function guardarAnimal(){
   cargando(true, "Guardando…");
   try{
     const fotos=[];
-    for(const f of F.fotos){ if(typeof f==="string") fotos.push(f); else fotos.push(await Store.subirFoto(await comprimir(f, MODO_DEMO?700:1280, MODO_DEMO?0.7:0.8))); }
+    for(const f of F.fotos){ if(typeof f==="string") fotos.push(f); else { const b=await comprimir(f, MODO_DEMO?700:1280, MODO_DEMO?0.7:0.8); fotos.push(await Store.subirFoto(b, MODO_DEMO?null:await comprimir(b, 240, 0.7))); } }
     const d={especie:F.especie, nombre:F.nombre, sexo:F.sexo, edad:F.edad||null, tamano:F.tamano, raza:F.raza||null, color:F.color||null,
       esterilizado:!!F.esterilizado, vacunado:!!F.vacunado, desparasitado:!!F.desparasitado, convive_ninos:F.convive_ninos, convive_perros:F.convive_perros, convive_gatos:F.convive_gatos,
       caracter:F.caracter||null, necesidades:F.necesidades||null, descripcion:F.descripcion||null, zona:F.zona||null, fotos, estado:F.estado};
@@ -1609,6 +1625,13 @@ function vistaMantenimiento(){
     <div class="acciones"><button class="btn primario" data-mant-respaldo ${M.trabajando?"disabled":""}>${M.trabajando?"Preparando…":"⬇️ Descargar respaldo"}</button></div>
     <p class="ayuda">Descarga un archivo .zip con los reportes, la adopción, quienes quieren ayudar y los voluntarios, en tablas que se abren en Excel. No incluye las fotos ni las INE.<br>
     🔒 Trae teléfonos y datos de solicitantes: guárdalo en un lugar seguro y no lo compartas por WhatsApp. Hagan uno al mes.</p></div>`;
+  // Miniaturas (ahorro de datos)
+  const Mi=M.minis||{};
+  h+=`<div class="mant-caja"><h4>📶 Ahorro de datos: miniaturas</h4>
+    <p class="ayuda">Las fotos nuevas ya se guardan con una versión chica (~10 KB) para las listas, en lugar de bajar la foto completa (~150 KB). Este botón crea esa versión chica para las <b>fotos que ya estaban</b>. Se hace una sola vez y conviene hacerlo con <b>WiFi</b>, porque baja cada foto una vez.</p>
+    ${Mi.error?`<div class="aviso">${esc(Mi.error)}</div>`:""}
+    ${Mi.total?`<p>${Mi.trabajando?"Creando":"Listo"}: <b>${Mi.hechas}</b> nuevas · ${Mi.ya} ya existían${Mi.fallas?` · ${Mi.fallas} no se pudieron`:""} (de ${Mi.total})</p>`:""}
+    <div class="acciones"><button class="btn chico" data-mant-minis ${Mi.trabajando?"disabled":""}>${Mi.trabajando?"Trabajando… no cierres la app":"🖼️ Crear miniaturas de fotos anteriores"}</button></div></div>`;
   // Documentos de adopción
   const Lp=M.limpieza;
   h+=`<div class="mant-caja"><h4>🗑️ Documentos de adopción</h4>
@@ -1633,6 +1656,29 @@ function vistaMantenimiento(){
     if(V.length>50) h+=`<p class="ayuda">…y ${V.length-50} más.</p>`;
   }
   return h+`</div>`;
+}
+async function crearMiniaturas(){
+  const M=S.mant; if(!S.admin || MODO_DEMO || (M.minis&&M.minis.trabajando)) return;
+  const esRuta=p=>p && !/^(https?:|data:)/.test(p);
+  M.minis={trabajando:true,hechas:0,ya:0,fallas:0,total:0}; render();
+  try{
+    if(!S.adop.animales || !S.adop.animales.length){ try{ S.adop.animales=await Store.adopAnimales(); }catch(e){} }
+    const rutas=[...new Set([...S.reportes.map(r=>r.foto_path), ...(S.adop.animales||[]).flatMap(a=>a.fotos||[])].filter(esRuta))];
+    M.minis.total=rutas.length; render();
+    for(const p of rutas){
+      try{
+        const h=await fetch(Store.urlMini(p),{method:"HEAD",cache:"no-store"});
+        if(h.ok){ M.minis.ya++; }
+        else{
+          const r=await fetch(Store.urlFoto(p)); if(!r.ok) throw new Error("foto "+r.status);
+          await Store.subirMini(p, await comprimir(await r.blob(), 240, 0.7)); M.minis.hechas++;
+        }
+      }catch(e){ console.warn("Miniatura",p,e); M.minis.fallas++; if(!M.minis.error && /row-level|policy|Unauthorized|403/i.test(e.message||"")) M.minis.error="Falta correr supabase_datos.sql en Supabase (permiso para guardar miniaturas)."; }
+      if((M.minis.hechas+M.minis.ya+M.minis.fallas)%5===0 && S.vista==="equipo") render();
+    }
+  }catch(e){ M.minis.error=e.message; }
+  M.minis.trabajando=false; if(S.vista==="equipo") render();
+  toast(`Miniaturas: ${M.minis.hechas} creadas, ${M.minis.ya} ya existían`);
 }
 async function limpiarDocumentos(manual){
   const M=S.mant; if(!S.admin || M.limpiando) return;
@@ -1713,6 +1759,7 @@ function enlazarEquipo(){
   on("[data-eq-recargar]", ()=>{ cargarEquipo(true); if(E.sub==="mantenimiento") cargarMantenimiento(); if(E.sub==="gracias") cargarMuro(); });
   on("[data-mant-respaldo]", ()=>descargarRespaldo());
   on("[data-mant-limpiar]", ()=>limpiarDocumentos(true));
+  on("[data-mant-minis]", ()=>crearMiniaturas());
   on("[data-abrir]", b=>{ S.tab="lista"; abrirDetalle(b.dataset.abrir); });
   on("[data-mant-estado]", async b=>{
     const id=b.dataset.id, est=b.dataset.mantEstado;
@@ -1779,10 +1826,22 @@ async function cargarEjemplos(){
 /* =====================================================================
    Arranque
    ===================================================================== */
-async function cargarDatos(){
+// Ahorro de datos: la carga completa se hace al abrir y cada 30 min; en medio solo se baja lo que cambió.
+function marcaMax(){ S.maxUpd=(S.reportes||[]).reduce((m,r)=>r.updated_at&&r.updated_at>m?r.updated_at:m,""); }
+async function cargarDatos(completo){
+  const incremental = !completo && !MODO_DEMO && S.maxUpd && S.ultimaCompleta && (Date.now()-S.ultimaCompleta < 30*60000);
+  if(incremental){
+    const nuevos=await Store.listar(S.maxUpd);
+    S.ultimaCarga=new Date();
+    const m=new Map(S.reportes.map(r=>[r.id,r])); let cambio=false;
+    for(const n of (nuevos||[])){ const v=m.get(n.id); if(!v || v.updated_at!==n.updated_at){ m.set(n.id,n); cambio=true; } }
+    if(cambio){ S.reportes=[...m.values()]; marcaMax(); }
+    return cambio;
+  }
   const [reps, desc] = await Promise.all([Store.listar(), Store.listarDescartes()]);
   S.reportes=reps||[]; S.descartes=new Set((desc||[]).map(d=>d.perdido_id+"|"+d.visto_id));
-  S.ultimaCarga=new Date();
+  S.ultimaCarga=new Date(); S.ultimaCompleta=Date.now(); marcaMax();
+  return true;
 }
 // Vuelve a cargar sin interrumpir a quien está escribiendo o llenando un reporte
 let _refrescoPendiente=false;
@@ -1790,7 +1849,7 @@ async function refrescarDatos(forzar){
   if(S.vista==="form" && !forzar){ _refrescoPendiente=true; return; }
   const a=document.activeElement;
   if(!forzar && a && a.closest && a.closest("#vista") && /INPUT|TEXTAREA|SELECT/.test(a.tagName)){ _refrescoPendiente=true; return; }
-  try{ await cargarDatos(); _refrescoPendiente=false; render(); }catch(e){ if(forzar) toast("No se pudo actualizar: "+e.message); }
+  try{ const cambio=await cargarDatos(forzar); _refrescoPendiente=false; if(cambio||forzar) render(); }catch(e){ if(forzar) toast("No se pudo actualizar: "+e.message); }
 }
 async function arrancarApp(){
   const lg=$("#login"); if(lg) lg.style.display="none";
@@ -1815,12 +1874,15 @@ async function arrancarApp(){
   if(S.admin) setTimeout(()=>limpiarDocumentos(false), 4000);   // borrado automático de documentos vencidos (1 vez al día)
   if(ms){ S.tab="adopcion"; S.vista="adopcion"; await cargarAdopcion(); if(S.adop.solicitudes.some(x=>x.id===ms[1])){ S.adop.sub="solicitudes"; abrirSolicitud(ms[1]); } else render(); }
   if(!MODO_DEMO){
-    setInterval(()=>refrescarDatos(false),60000);
+    setInterval(()=>{ if(document.visibilityState==="visible") refrescarDatos(false); },180000);
     setInterval(()=>{ if(_refrescoPendiente) refrescarDatos(false); },5000);
     document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") refrescarDatos(false); });
     // En vivo: cuando cualquier voluntario guarda o cambia algo, se actualiza en segundos
     let t=null;
-    Store.suscribir(()=>{ clearTimeout(t); t=setTimeout(()=>refrescarDatos(false),800); }, ok=>{ S.enVivo=ok; if(S.vista==="lista") render(); });
+    Store.suscribir(p=>{
+      if(p && p.eventType==="DELETE" && p.old && p.old.id){ const n=S.reportes.length; S.reportes=S.reportes.filter(r=>r.id!==p.old.id); if(S.reportes.length!==n && S.vista!=="form") render(); return; }
+      clearTimeout(t); t=setTimeout(()=>refrescarDatos(false),800);
+    }, ok=>{ S.enVivo=ok; if(S.vista==="lista") render(); });
   }
 }
 async function inicio(){

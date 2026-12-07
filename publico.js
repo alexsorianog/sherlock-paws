@@ -28,5 +28,8 @@
   }
   let toastT;
   function toast(m){ const t=document.getElementById("toast"); if(!t) return; t.textContent=m; t.classList.add("ver"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("ver"),4000); }
-  window.SP_Pub = {CFG, DEMO, sb, esc, urlFoto, leerDemo, rpc, TAMS, fecha, hace, nav, toast};
+  function urlMini(p){ if(!p) return ""; if(/^(https?:|data:)/.test(p)) return p; return sb ? sb.storage.from("sp-fotos").getPublicUrl("t/"+p).data.publicUrl : p; }
+  // Imagen chica con miniatura; si no existe, usa la foto completa
+  function imgMini(p){ const u=urlFoto(p), m=urlMini(p); return `<img src="${esc(m)}" data-full="${esc(u)}" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full}" alt="" loading="lazy">`; }
+  window.SP_Pub = {CFG, DEMO, sb, esc, urlFoto, urlMini, imgMini, leerDemo, rpc, TAMS, fecha, hace, nav, toast};
 })();

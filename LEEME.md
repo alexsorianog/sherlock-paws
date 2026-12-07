@@ -289,3 +289,8 @@ Desde entonces, cada reporte aprobado se publica también en el canal, con su fo
 
 ### Fotos completas (v21)
 En el catálogo de adopción, la ficha de cada animal, "Ya están en casa", la ficha pública (ver.html), la liga privada del dueño y el detalle de reportes en la app, las fotos ya **no se recortan**: se muestran completas sobre un fondo difuminado de la misma foto (archivo `marco.js`). Las miniaturas pequeñas siguen recortadas en cuadrito, pero centradas un poco hacia arriba para que se vea la cara.
+
+### Ahorro de datos (v22)
+- La app de voluntarios ya no vuelve a bajar **todos** los reportes cada minuto: al abrirla baja todo una vez y después solo lo que cambió (cada 3 min, y al instante cuando alguien guarda algo). Cada 30 min hace una carga completa para mantenerse al día.
+- Las fotos nuevas se guardan también en versión **miniatura** (~10 KB, carpeta `t/` del bucket) para las listas, en vez de bajar la foto completa (~150 KB).
+- **Instalación:** corre `supabase_datos.sql` en Supabase (3 ✅), sube los archivos a GitHub y haz Purge Everything. Luego, con WiFi: 👥 Equipo → 🧹 Mantenimiento → **🖼️ Crear miniaturas de fotos anteriores** (una sola vez).

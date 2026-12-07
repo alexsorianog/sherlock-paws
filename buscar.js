@@ -75,7 +75,7 @@
     const titulo=r.nombre_perro || [P.TAMS[e][r.tamano], r.raza].filter(Boolean).join(" · ") || (e==="gato"?"Gato":"Perro");
     const extra=[r._s!=null&&r._s>=0.2?`<b class="parecido">📸 ${Math.round(r._s*100)}% parecido</b>`:"", r._d!=null?`📍 a ${r._d<1?Math.round(r._d*1000)+" m":r._d.toFixed(1)+" km"}`:""].filter(Boolean).join(" · ");
     return `<a class="res-card" id="c-${esc(r.id)}" href="ver.html#${esc(r.id)}">
-      ${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
+      ${u?P.imgMini(r.foto_path):`<div class="sinfoto">${e==="gato"?"🐈":"🐕"}</div>`}
       <div class="cuerpo"><span class="badge" style="background:${COL[r.tipo]}22;color:${COL[r.tipo]}">${TIPO[r.tipo]}</span>
         <b>${esc(titulo)}</b>
         <span class="ayuda">${esc([r.nombre_perro?P.TAMS[e][r.tamano]:"", r.color].filter(Boolean).join(" · "))}</span>
