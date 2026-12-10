@@ -294,3 +294,8 @@ En el catálogo de adopción, la ficha de cada animal, "Ya están en casa", la f
 - La app de voluntarios ya no vuelve a bajar **todos** los reportes cada minuto: al abrirla baja todo una vez y después solo lo que cambió (cada 3 min, y al instante cuando alguien guarda algo). Cada 30 min hace una carga completa para mantenerse al día.
 - Las fotos nuevas se guardan también en versión **miniatura** (~10 KB, carpeta `t/` del bucket) para las listas, en vez de bajar la foto completa (~150 KB).
 - **Instalación:** corre `supabase_datos.sql` en Supabase (3 ✅), sube los archivos a GitHub y haz Purge Everything. Luego, con WiFi: 👥 Equipo → 🧹 Mantenimiento → **🖼️ Crear miniaturas de fotos anteriores** (una sola vez).
+
+### Ligas para compartir y "Volver a la app" (v23)
+- Nueva pestaña **🔗 Ligas** (todos los voluntarios): cada página pública con **👁️ Ver** (cómo la ve alguien sin cuenta), **📋 Copiar**, **💬 WhatsApp** y **📋 Copiar todas en un mensaje**. El canal de Telegram aparece si está en `sitio-datos.js`.
+- En las páginas públicas, si el celular tiene sesión de voluntario, arriba sale **← Volver a la app** (archivo `volver.js`). No hay que volver a iniciar sesión. El público no ve ese botón.
+- Si las pestañas no caben en el celular, se deslizan de lado.

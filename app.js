@@ -557,10 +557,11 @@ function render(){
     const lista=filtrados(), np=pendientes().length;
     $("#nLista").textContent=lista.length; $("#nMatch").textContent=S.coincid.length; $("#nRev").textContent=np;
     $("#tabRev").style.display = (np || S.tab==="revisar") ? "" : "none";
-    document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("activo", b.dataset.tab===S.tab && ["lista","matches","revisar","adopcion","adop_form","solicitud","equipo"].includes(S.vista)));
+    document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("activo", b.dataset.tab===S.tab && ["lista","matches","revisar","adopcion","adop_form","solicitud","equipo","ligas"].includes(S.vista)));
+    const tl=$("#tabLigas"); if(tl) tl.style.display=(S.user&&!PUBLICO)?"":"none";
     const te=$("#tabEquipo"); if(te){ te.style.display=S.admin?"":"none"; const nn=S.eq.ayudantes.filter(a=>a.estado==="nuevo").length; $("#nEquipo").textContent=nn; $("#nEquipo").style.display=nn?"":"none"; }
   }
-  const modoAdop=["adopcion","adop_form","solicitud","equipo"].includes(S.vista);
+  const modoAdop=["adopcion","adop_form","solicitud","equipo","ligas"].includes(S.vista);
   if(modoAdop && S.modo!=="lista"){ S.modoAntesAdop=S.modo; setVista("lista"); }
   else if(!modoAdop && S.modoAntesAdop && S.vista!=="form"){ setVista(S.modoAntesAdop); S.modoAntesAdop=null; }
   if(document.body.classList.contains("adop")!==modoAdop){ document.body.classList.toggle("adop",modoAdop); if(!modoAdop && map) setTimeout(()=>map.invalidateSize(),50); }
@@ -568,7 +569,7 @@ function render(){
   if(S.vista!=="form" || (!PUBLICO && !S.pick)) $("#resultados").style.display="none";
   pintarMapa();
   const v=$("#vista");
-  v.innerHTML = ({lista:()=>vistaLista(filtrados()), matches:vistaMatches, revisar:vistaRevisar, detalle:vistaDetalle, form:vistaForm, gracias:vistaGracias, adopcion:vistaAdopcion, adop_form:vistaAnimalForm, solicitud:vistaSolicitud, equipo:vistaEquipo})[S.vista]();
+  v.innerHTML = ({lista:()=>vistaLista(filtrados()), matches:vistaMatches, revisar:vistaRevisar, detalle:vistaDetalle, form:vistaForm, gracias:vistaGracias, adopcion:vistaAdopcion, adop_form:vistaAnimalForm, solicitud:vistaSolicitud, equipo:vistaEquipo, ligas:vistaLigas})[S.vista]();
   enlazar();
 }
 // Imagen chica: usa la miniatura; si una foto vieja aún no la tiene, cae a la foto completa
@@ -839,6 +840,7 @@ function enlazar(){
   if(S.vista==="form"){ enlazarForm(); enlazarAuto("fRaza", RAZAS[S.form.especie]); }
   if(["adopcion","adop_form","solicitud"].includes(S.vista)) enlazarAdopcion();
   if(S.vista==="equipo") enlazarEquipo();
+  if(S.vista==="ligas") enlazarLigas();
   if(S.vista==="adop_form" && S.adop.form) enlazarAuto("aRaza", RAZAS[S.adop.form.especie]);
 }
 function enlazarForm(){
@@ -1438,6 +1440,48 @@ async function cargarEquipo(forzar, silencioso){
   catch(err){ console.error(err); E.error = /function|does not exist|relation|schema cache/i.test(err.message||"") ? "Falta correr el archivo supabase_equipo.sql en Supabase → SQL Editor." : "No se pudo cargar: "+err.message; }
   E.cargado=true;
   if(!silencioso || S.vista==="equipo") render(); else { const nn=E.ayudantes.filter(a=>a.estado==="nuevo").length, ne=$("#nEquipo"); if(ne){ ne.textContent=nn; ne.style.display=nn?"":"none"; } }
+}
+// ===== 🔗 Ligas para compartir (todos los voluntarios) =====
+function ligasPublicas(){
+  const abs=u=>new URL(u, location.href).href.replace(/#.*$/,"");
+  const L=[
+    ["📣","Reportar un perro o gato","reportar.html","Para quien perdió, vio o tiene resguardado un animalito."],
+    ["🔎","Buscar en el mapa","buscar.html","Mapa con los vistos y en resguardo; se puede buscar con una foto."],
+    ["🏡","Adopción","adopta.html","Animalitos que buscan familia, con su solicitud en línea."],
+    ["🏠","Ya están en casa","casa.html","Reencuentros y adopciones logradas."],
+    ["🙋","¿Cómo quieres ayudar?","ayudar.html","Para quien quiere ayudar sin subir reportes."],
+    ["🎁","Apoya a Sherlock Paws","apoya.html","Donativos, muro de agradecimiento y negocios aliados."],
+    ["📖","Guía: perdí a mi mascota","guia.html","Qué hacer en las primeras 24 horas."],
+  ].map(([e,t,u,d])=>({e,t,url:abs(u),d}));
+  const canal=(window.SP_SITIO&&window.SP_SITIO.canal_telegram)||"";
+  if(canal) L.push({e:"📢",t:"Canal de alertas en Telegram",url:canal,d:"Avisos de perros y gatos perdidos y encontrados.",externa:true});
+  L.push({e:"🔒",t:"Aviso de privacidad",url:abs("privacidad.html"),d:"Cómo se cuidan los datos."});
+  return L;
+}
+function vistaLigas(){
+  const L=ligasPublicas();
+  return `<div class="ligas-pub">
+    <h3>🔗 Ligas para compartir</h3>
+    <p class="ayuda">Así ve la página alguien sin cuenta. <b>👁️ Ver</b> la abre aquí mismo (arriba tendrás <b>← Volver a la app</b>, sin volver a iniciar sesión). <b>📋 Copiar</b> la deja lista para pegar en WhatsApp o Facebook.</p>
+    <div class="acciones"><button class="btn chico" data-liga-todas>📋 Copiar todas en un mensaje</button></div>
+    ${L.map((l,i)=>`<div class="liga-pub">
+      <div class="liga-tit"><span class="liga-e">${l.e}</span><div><b>${esc(l.t)}</b><small>${esc(l.d)}</small><code>${esc(l.url.replace(/^https?:\/\//,""))}</code></div></div>
+      <div class="acciones">
+        <a class="btn chico" href="${esc(l.url)}"${l.externa?' target="_blank" rel="noopener"':""}>👁️ Ver</a>
+        <button class="btn chico" data-liga-copiar="${i}">📋 Copiar</button>
+        <a class="btn chico" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l.e+" "+l.t+" · Sherlock Paws\n"+l.url)}">💬 WhatsApp</a>
+      </div></div>`).join("")}
+  </div>`;
+}
+function enlazarLigas(){
+  const L=ligasPublicas();
+  document.querySelectorAll("[data-liga-copiar]").forEach(b=>b.onclick=async()=>{
+    const l=L[+b.dataset.ligaCopiar]; if(await copiar(l.url)){ toast("Liga copiada ✅"); b.textContent="✅ Copiada"; setTimeout(()=>b.textContent="📋 Copiar",2000); } else toast("No se pudo copiar");
+  });
+  const t=$("[data-liga-todas]"); if(t) t.onclick=async()=>{
+    const txt="🐾 Sherlock Paws · Querétaro\nAyudamos a perros y gatos perdidos a volver a casa.\n\n"+L.filter(l=>!/privacidad/.test(l.url)).map(l=>`${l.e} ${l.t}: ${l.url}`).join("\n");
+    if(await copiar(txt)) toast("Mensaje con todas las ligas copiado ✅"); else toast("No se pudo copiar");
+  };
 }
 function vistaEquipo(){
   const E=S.eq;

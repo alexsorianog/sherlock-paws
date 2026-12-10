@@ -396,3 +396,21 @@ h4.anio,p.anio{margin:14px 0 6px;color:var(--cafe);font-weight:800}
 .marco-img.grande.chica img{max-height:55vh}
 .marco-img.plano{border-radius:0;margin-bottom:0}
 .tarjeta .foto,.res-card img,.match .lado img,.fotos-adop img{object-position:center 30%}
+
+/* ← Volver a la app (páginas públicas, solo si hay sesión de voluntario) */
+.volver-app{margin-left:auto;background:rgba(255,255,255,.16);color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:7px 12px;border-radius:999px;white-space:nowrap}
+.volver-app:active{background:rgba(255,255,255,.3)}
+/* Pestañas: si no caben, se deslizan de lado */
+.tabs{overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;white-space:nowrap}
+/* 🔗 Ligas para compartir */
+.ligas-pub{padding:4px 2px}
+.ligas-pub h3{margin:6px 0}
+.liga-pub{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px;margin:10px 0}
+.liga-tit{display:flex;gap:10px;align-items:flex-start}
+.liga-e{font-size:26px;line-height:1}
+.liga-tit small{display:block;color:var(--gris);margin:2px 0}
+.liga-tit code{display:block;font-size:12px;color:var(--cafe);word-break:break-all;background:#f6efe3;padding:3px 6px;border-radius:6px;margin-top:4px}
+.liga-pub .acciones{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.liga-pub .acciones .btn{text-decoration:none}
