@@ -19,7 +19,7 @@
     const n=Math.round((new Date().setHours(0,0,0,0)-new Date(y,m-1,d).getTime())/864e5);
     return n<=0?"hoy":n===1?"ayer":n<7?`hace ${n} días`:n<14?"hace 1 semana":n<60?`hace ${Math.floor(n/7)} semanas`:`hace ${Math.floor(n/30)} meses`;
   }
-  const PAGINAS=[["buscar.html","🔎 Buscar"],["reportar.html","📣 Reportar"],["adopta.html","🏡 Adoptar"],["casa.html","🏠 Ya en casa"],["ayudar.html","🙋 Ayudar"],["apoya.html","🎁 Apoya"]];
+  const PAGINAS=[["./?inicio","🐾 Inicio"],["buscar.html","🔎 Buscar"],["reportar.html","📣 Reportar"],["adopta.html","🏡 Adoptar"],["casa.html","🏠 Ya en casa"],["ayudar.html","🙋 Ayudar"],["apoya.html","🎁 Apoya"]];
   function nav(actual){
     const canal=(window.SP_SITIO&&window.SP_SITIO.canal_telegram)||"";
     return `<nav class="pub-nav">${PAGINAS.filter(([u])=>u!==actual).map(([u,t])=>`<a class="btn" href="${u}">${t}</a>`).join("")}</nav>

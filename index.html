@@ -2,9 +2,26 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Sherlock Paws · Voluntarios</title>
-<meta name="description" content="Mapa gratuito de perros y gatos perdidos y encontrados en Querétaro, hecho por voluntarios.">
+<script>
+/* Quien ya tiene sesión de voluntario, o abre una liga del grupo de Telegram, pasa directo a la app.
+   Para ver esta página con la sesión abierta: sherlockpaws.org/?inicio */
+(function(){
+  var h=location.hash||"";
+  function haySesion(){
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(/^sb-.+-auth-token$/.test(k)){ var v=JSON.parse(localStorage.getItem(k)||"null"); if(v&&(v.refresh_token||(v.currentSession&&v.currentSession.refresh_token))) return true; }
+      }
+    }catch(e){}
+    return false;
+  }
+  if(/^#(r-|s-|equipo|access_token|error)/.test(h) || (!/[?&]inicio\b/.test(location.search) && haySesion())) location.replace("app.html"+h);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherlock Paws · Mascotas perdidas y en adopción en Querétaro</title>
+<meta name="description" content="Reporta gratis a un perrito o gatito perdido, avisa si viste uno en la calle o adopta. Mapa hecho por voluntarios en Querétaro.">
 <meta property="og:title" content="Sherlock Paws 🐾 Mascotas perdidas en Querétaro">
 <meta property="og:description" content="Mapa gratuito de perros y gatos perdidos y encontrados en Querétaro, hecho por voluntarios.">
 <meta property="og:image" content="https://sherlockpaws.org/vista-previa.jpg">
@@ -19,72 +36,110 @@
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="icono-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="estilos.css?v=23">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="sitio-datos.js?v=23"></script>
-<script src="config.js?v=23"></script>
+<style>
+  body.inicio header{height:60px}
+  .entrar{margin-left:auto;color:#fff;text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid rgba(255,255,255,.55);border-radius:10px;padding:9px 13px;white-space:nowrap}
+  .entrar:hover{background:rgba(255,255,255,.14)}
+  .portada{background:#8fc4b2;border-bottom:3px solid #051426;overflow:hidden}
+  .portada .dentro{max-width:980px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:1fr 330px;gap:24px;align-items:end}
+  .portada .texto{align-self:center;padding:36px 0}
+  .portada h1{margin:0 0 12px;color:#051426;font-size:clamp(29px,5vw,46px);line-height:1.08;letter-spacing:-.5px;text-wrap:balance}
+  .portada p{margin:0;color:#0d2a2a;font-size:18px;line-height:1.45;max-width:30em}
+  .portada img{display:block;width:100%;height:auto;margin:22px 0 -46px}
+  .bloque{max-width:980px;margin:0 auto;padding:26px 16px 4px}
+  .bloque h2{margin:0 0 12px;color:var(--cafe);font-size:22px}
+  .reportes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .rep{display:flex;flex-direction:column;gap:4px;border-radius:16px;padding:18px;color:#fff;text-decoration:none;min-height:122px}
+  .rep b{font-size:20px;line-height:1.2}
+  .rep span{font-size:15px;line-height:1.35}
+  .rep .e{font-size:28px;line-height:1;margin-bottom:4px}
+  .rep.perdido{background:#c43324}.rep.visto{background:#2a65a6}.rep.resguardo{background:#7144aa}
+  .rep:hover{filter:brightness(1.07)}
+  .nota{color:var(--gris);font-size:14px;margin:10px 0 0}
+  .mapa-cta{display:flex;align-items:center;gap:14px;margin-top:16px;background:#fff;border:2px solid var(--cafe);border-radius:16px;padding:16px 18px;color:var(--cafe);text-decoration:none}
+  .mapa-cta .e{font-size:30px}
+  .mapa-cta b{display:block;font-size:18px}
+  .mapa-cta span{font-size:15px;color:#4a3a2a}
+  .mapa-cta:hover{background:#fffaf0}
+  .mas{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .mas a{display:block;background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px 16px;text-decoration:none;color:#4a3a2a;font-size:15px;line-height:1.35}
+  .mas a b{display:block;color:var(--cafe);font-size:17px;margin-bottom:2px}
+  .mas a:hover{box-shadow:var(--sombra)}
+  .guia-cta{max-width:948px;margin:28px auto 0;background:#fdeec8;border-radius:18px;overflow:hidden;display:grid;grid-template-columns:250px 1fr;align-items:center}
+  .guia-cta img{display:block;width:100%;height:100%;max-height:270px;object-fit:cover;object-position:center 25%}
+  .guia-cta div{padding:20px 24px}
+  .guia-cta h2{margin:0 0 6px;color:var(--cafe);font-size:22px}
+  .guia-cta p{margin:0 0 14px;color:#4a3a2a;font-size:16px;line-height:1.45}
+  .guia-cta .btn{display:inline-block;text-decoration:none;background:var(--cafe);color:#fff}
+  .pie{max-width:980px;margin:0 auto;padding:28px 16px 36px;text-align:center;font-size:15px;color:var(--gris);line-height:2}
+  .pie a{color:var(--cafe);white-space:nowrap;margin:0 8px}
+  a:focus-visible{outline:3px solid #1d6fd1;outline-offset:3px}
+  @media (max-width:760px){
+    .portada .dentro{grid-template-columns:1fr 128px;gap:8px}
+    .portada .texto{padding:22px 0}
+    .portada p{font-size:16px}
+    .portada img{margin:14px 0 -26px}
+    .bloque{padding-top:20px}
+    .reportes{grid-template-columns:1fr;gap:10px}
+    .rep{min-height:0;display:grid;grid-template-columns:42px 1fr;column-gap:10px;row-gap:1px;padding:15px 16px;align-items:center}
+    .rep .e{grid-row:1/3;margin:0}
+    .guia-cta{margin:24px 16px 0;grid-template-columns:1fr}
+    .guia-cta img{height:200px}
+  }
+  @media (max-width:360px){ .mas{grid-template-columns:1fr} header .titulo small{display:none} }
+</style>
 </head>
-<body>
+<body class="pagina inicio">
 <header>
-  <img src="logo.jpg" alt="Sherlock Paws">
-  <div class="titulo"><b>Sherlock Paws</b><small id="subtitulo"></small></div>
-  <div class="esp"></div>
-  <button class="btn primario" id="btnNuevo">+ Reportar</button>
-  <button class="btn chico" id="btnSalir" style="display:none" title="Cerrar sesión">Salir</button>
+  <img src="logo.jpg" alt="">
+  <div class="titulo"><b>Sherlock Paws</b><small>Querétaro</small></div>
+  <a class="entrar" href="app.html">Iniciar sesión</a>
 </header>
-<main>
-  <aside id="panel">
-    <div id="vistaBar"><i class="agarre"></i>
-      <div class="modos" role="group" aria-label="Vista">
-        <button data-modo="mapa">🗺️ Mapa</button><button data-modo="ambos">Mapa + lista</button><button data-modo="lista">📋 Lista</button>
-      </div></div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="lista" class="activo">Reportes <span class="num" id="nLista">0</span></button>
-      <button data-tab="matches">🔎 Coincidencias <span class="num" id="nMatch">0</span></button>
-      <button data-tab="revisar" id="tabRev" style="display:none">📥 Revisar <span class="num" id="nRev">0</span></button>
-      <button data-tab="adopcion">🏡 Adopción</button>
-      <button data-tab="equipo" id="tabEquipo" style="display:none">👥 Equipo <span class="num" id="nEquipo" style="display:none">0</span></button>
-      <button data-tab="ligas" id="tabLigas" style="display:none">🔗 Ligas</button>
-    </nav>
-    <section id="vista"></section>
-  </aside>
-  <div id="map"></div>
-  <div id="barraPick">
-    <input id="qDir" type="text" placeholder="Buscar calle, colonia o lugar…">
-    <button class="btn chico" id="btnBuscarDir">Buscar</button>
-    <button class="btn chico" id="btnMiUbic" title="Usar mi ubicación">📍</button>
+
+<section class="portada"><div class="dentro">
+  <div class="texto">
+    <h1>Ayudamos a perritos y gatitos a volver a casa</h1>
+    <p>Reporta gratis, busca en el mapa o adopta en Querétaro.</p>
   </div>
-  <div id="resultados"></div>
-  <div id="barraConfirm"><span>Mueve el pin 🐾 o toca el mapa en el lugar exacto</span>
-    <div class="acciones" style="margin:0"><button class="btn borde chico" id="btnCancelarUbic">Cancelar</button><button class="btn primario" id="btnConfirmarUbic">✓ Confirmar ubicación</button></div></div>
-</main>
-<div id="toast"></div>
-<div id="cargando">Guardando…</div>
-<div id="login">
-  <div class="caja">
-    <img src="logo.jpg" alt="">
-    <h2 style="color:var(--cafe);margin:12px 0 4px">Sherlock Paws</h2>
-    <p style="color:var(--gris);margin:0 0 14px;font-size:14px">Acceso solo para voluntarios invitados.</p>
-    <form id="formLogin">
-      <input id="lCorreo" type="email" placeholder="Correo" autocomplete="email" required>
-      <input id="lPass" type="password" placeholder="Contraseña" autocomplete="current-password" required>
-      <div class="err" id="lErr"></div>
-      <button class="btn primario" style="width:100%" type="submit">Entrar</button>
-    </form>
-    <div class="login-publico"><b>¿Perdiste o encontraste un animalito?</b>
-      <div class="acciones"><a class="btn chico" href="buscar.html">🔎 Buscar</a><a class="btn chico" href="reportar.html">📣 Reportar</a><a class="btn chico" href="adopta.html">🏡 Adoptar</a><a class="btn chico" href="casa.html">🏠 Ya en casa</a><a class="btn chico" href="apoya.html">🎁 Apoya</a></div></div>
-      <p class="ayuda" style="margin-top:12px">¿Quieres sumarte al equipo? <a href="ayudar.html">Déjanos tus datos</a> 🐾<br><a href="privacidad.html">Aviso de privacidad</a></p>
+  <img src="sherlock-saluda.webp" width="573" height="865" alt="Sherlock, el perro detective, saludando">
+</div></section>
+
+<section class="bloque">
+  <h2>¿Qué pasó?</h2>
+  <div class="reportes">
+    <a class="rep perdido" href="reportar.html#perdido"><span class="e" aria-hidden="true">📣</span><b>Se perdió mi mascota</b><span>Publica su foto y dónde se perdió</span></a>
+    <a class="rep visto" href="reportar.html#visto"><span class="e" aria-hidden="true">👀</span><b>Vi uno en la calle</b><span>Marca en el mapa dónde lo viste</span></a>
+    <a class="rep resguardo" href="reportar.html#resguardo"><span class="e" aria-hidden="true">🤲</span><b>Tengo uno a salvo</b><span>Ayúdanos a encontrar a su familia</span></a>
   </div>
-</div>
-<script src="captura.js?v=23"></script>
-<script src="qr.js?v=23"></script>
-<script src="compartir.js?v=23"></script>
-<script src="ayudar.js?v=23"></script>
-<script src="respaldo.js?v=23"></script>
-<script src="adopcion-form.js?v=23"></script>
-<script src="marco.js?v=23"></script>
-<script src="app.js?v=23"></script>
+  <p class="nota">No necesitas crear una cuenta. Un voluntario revisa cada reporte antes de publicarlo.</p>
+  <a class="mapa-cta" href="buscar.html"><span class="e" aria-hidden="true">🗺️</span><div><b>Buscar en el mapa</b><span>Mira los que la gente vio o tiene a salvo. También puedes buscar con una foto.</span></div></a>
+</section>
+
+<section class="bloque">
+  <h2>Más formas de ayudar</h2>
+  <div class="mas">
+    <a href="adopta.html"><b>🏡 Adoptar</b>Conoce a quienes buscan familia</a>
+    <a href="ayudar.html"><b>🙋 Quiero ayudar</b>Difusión, traslados u hogar temporal</a>
+    <a href="apoya.html"><b>🎁 Donar</b>Croquetas, medicinas y más</a>
+    <a href="casa.html"><b>🏠 Ya están en casa</b>Reencuentros y adopciones</a>
+  </div>
+</section>
+
+<section class="guia-cta">
+  <img src="familia.webp" width="720" height="800" alt="Una familia abraza a su perrito al volver a casa" loading="lazy">
+  <div><h2>¿Se acaba de perder?</h2><p>Las primeras 24 horas son las más importantes. Te decimos qué hacer, paso a paso.</p><a class="btn" href="guia.html">Ver la guía</a></div>
+</section>
+
+<footer class="pie">
+  <a id="canal" href="https://t.me/SherlockPawsQro" target="_blank" rel="noopener">Alertas en Telegram</a>
+  <a href="https://www.instagram.com/sherlock_paws_/" target="_blank" rel="noopener">Instagram</a>
+  <a href="privacidad.html">Aviso de privacidad</a>
+  <a href="app.html">Entrada de voluntarios</a>
+</footer>
+<script src="sitio-datos.js?v=23"></script>
+<script>
+(function(){ var c=(window.SP_SITIO||{}).canal_telegram, a=document.getElementById("canal"); if(c) a.href=c; else a.remove(); })();
+</script>
 </body>
 </html>

@@ -1445,6 +1445,7 @@ async function cargarEquipo(forzar, silencioso){
 function ligasPublicas(){
   const abs=u=>new URL(u, location.href).href.replace(/#.*$/,"");
   const L=[
+    ["🐾","Página de inicio","./","Todas las opciones: reportar, buscar, adoptar y ayudar."],
     ["📣","Reportar un perro o gato","reportar.html","Para quien perdió, vio o tiene resguardado un animalito."],
     ["🔎","Buscar en el mapa","buscar.html","Mapa con los vistos y en resguardo; se puede buscar con una foto."],
     ["🏡","Adopción","adopta.html","Animalitos que buscan familia, con su solicitud en línea."],
@@ -1452,7 +1453,7 @@ function ligasPublicas(){
     ["🙋","¿Cómo quieres ayudar?","ayudar.html","Para quien quiere ayudar sin subir reportes."],
     ["🎁","Apoya a Sherlock Paws","apoya.html","Donativos, muro de agradecimiento y negocios aliados."],
     ["📖","Guía: perdí a mi mascota","guia.html","Qué hacer en las primeras 24 horas."],
-  ].map(([e,t,u,d])=>({e,t,url:abs(u),d}));
+  ].map(([e,t,u,d])=>({e,t,url:abs(u),d,ver:u==="./"?"./?inicio":""}));
   const canal=(window.SP_SITIO&&window.SP_SITIO.canal_telegram)||"";
   if(canal) L.push({e:"📢",t:"Canal de alertas en Telegram",url:canal,d:"Avisos de perros y gatos perdidos y encontrados.",externa:true});
   L.push({e:"🔒",t:"Aviso de privacidad",url:abs("privacidad.html"),d:"Cómo se cuidan los datos."});
@@ -1467,7 +1468,7 @@ function vistaLigas(){
     ${L.map((l,i)=>`<div class="liga-pub">
       <div class="liga-tit"><span class="liga-e">${l.e}</span><div><b>${esc(l.t)}</b><small>${esc(l.d)}</small><code>${esc(l.url.replace(/^https?:\/\//,""))}</code></div></div>
       <div class="acciones">
-        <a class="btn chico" href="${esc(l.url)}"${l.externa?' target="_blank" rel="noopener"':""}>👁️ Ver</a>
+        <a class="btn chico" href="${esc(l.ver||l.url)}"${l.externa?' target="_blank" rel="noopener"':""}>👁️ Ver</a>
         <button class="btn chico" data-liga-copiar="${i}">📋 Copiar</button>
         <a class="btn chico" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l.e+" "+l.t+" · Sherlock Paws\n"+l.url)}">💬 WhatsApp</a>
       </div></div>`).join("")}
@@ -1779,7 +1780,7 @@ Contiene datos personales: guárdalo en un lugar seguro.
   finally{ M.trabajando=false; render(); }
 }
 function bienvenida(email){
-  const url=new URL("./", location.href).href;
+  const url=new URL("app.html", location.href).href;
   return `¡Hola! 🐾 Bienvenida/o a *Sherlock Paws*, gracias por sumarte a ayudar a que perritos y gatitos vuelvan a casa.
 
 Entra aquí: ${url}
@@ -1898,7 +1899,13 @@ async function refrescarDatos(forzar){
 async function arrancarApp(){
   const lg=$("#login"); if(lg) lg.style.display="none";
   if(!map) iniciarMapa();
-  if(PUBLICO){ abrirForm(null); return; }
+  if(PUBLICO){
+    abrirForm(null);
+    // Desde la página de inicio: reportar.html#perdido, #visto o #resguardo ya traen elegido el tipo
+    const mt=/^#(perdido|visto|resguardo)$/.exec(location.hash);
+    if(mt && S.form && mt[1]!==S.form.tipo){ const b=document.querySelector(`#vista [data-tipo="${mt[1]}"]`); if(b) b.click(); }
+    return;
+  }
   let autorizado=false; try{ autorizado=await Store.esVoluntario(); }catch(e){ console.error(e); }
   if(!autorizado){
     await Store.salir(); S.user=null;
