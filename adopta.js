@@ -89,6 +89,15 @@ function vCatalogo(){
   return h;
 }
 const sn={si:"Sí",no:"No",no_se:"No se sabe"};
+/* Contacto por WhatsApp para dudas, por animal (id de la ficha). Para quitarlo, borra su línea. */
+const DUDAS_WA={
+  "d8f60ec7-bbf0-4d8c-86f3-e264909abaf1":{nombre:"Dani", tel:"524422811392"}, // Boo
+};
+function botonDudas(a){
+  const c=DUDAS_WA[a.id]; if(!c) return "";
+  const msg=encodeURIComponent(`¡Hola, ${c.nombre}! Vi a ${a.nombre} en Sherlock Paws. Me interesa y tengo algunas dudas 🐾`);
+  return `<a class="btn verde grande" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/${c.tel}?text=${msg}" target="_blank" rel="noopener">💬 Me interesa, tengo dudas</a>`;
+}
 function vDetalle(){
   const a=S.sel; if(!a) return vCatalogo();
   const fotos=(a.fotos||[]).map(p=>Datos.urlFoto(p));
@@ -107,8 +116,9 @@ function vDetalle(){
         ${a.necesidades?`<p><b>Cuidados especiales:</b> ${esc(a.necesidades)}</p>`:""}
         ${a.descripcion?`<p>${esc(a.descripcion).replace(/\n/g,"<br>")}</p>`:""}
         <button class="btn primario grande" data-adoptar="${esc(a.id)}">🏡 Quiero adoptar a ${esc(a.nombre)}</button>
+        ${botonDudas(a)}
         ${window.SP_Compartir?`<button class="btn grande" data-compartir-ad>📤 Compartir para que encuentre familia</button>`:""}
-        <p class="ayuda">Llenarás una solicitud (10–15 min). Ten a la mano foto de tu INE y de tu comprobante de domicilio.</p>
+        <p class="ayuda">Para adoptar llenarás una solicitud (10–15 min). Ten a la mano foto de tu INE y de tu comprobante de domicilio.</p>
       </div></div>`;
 }
 function campo(p){
